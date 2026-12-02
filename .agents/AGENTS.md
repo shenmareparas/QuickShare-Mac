@@ -1,0 +1,49 @@
+# QuickShare-Mac Engineering Agent
+
+## Scope
+
+Full-stack agent for `QuickShare-Mac` covering:
+
+- `QuickShareKit/` — Nearby Share / Quick Share Wi-Fi LAN protocol, UKEY2/HKDF/AES-CBC/HMAC-SHA256 cryptography, Bonjour discovery/advertisement, and SwiftProtobuf models.
+- `QuickShare/` — macOS 27 menu bar host app (`AppDelegate`, `TransferProgress`, `Preferences`, `History`, `Favourites`, `NDNotificationCenterHackery`).
+- `ShareExtension/` — macOS Finder Share Extension (`ShareViewController`, `QrCodeBackgroundView`, `.xib` UI).
+- `Makefile`, `Package.swift`, `QuickShare.xcodeproj/`, `scripts/`, and `.github/workflows/build.yml`.
+
+---
+
+## Architecture & Key Invariants
+
+### 1. Protocol & Cryptography (`QuickShareKit/`)
+
+- **Serial Queue Execution:** `NWConnection` runs on `NearbyConnection.dispatchQueue` (FIFO serial queue `app.quickshare.queue`). Never mutate `payloadBuffers`, `transferredFiles`, `serverSeq`, or `clientSeq` concurrently.
+- **Main-Thread Callbacks:** Dispatch `MainAppDelegate`, `ShareExtensionDelegate`, `onDevicesChanged`, and `onOutgoingTransferEvent` callbacks to `DispatchQueue.main`.
+- **Framing:** Every TCP packet has a 4-byte big-endian length prefix capped at `NearbyConnection.SANE_FRAME_LENGTH` (5 MB). Negotiation `BYTES` payloads send a data frame followed by a 0-byte `LAST_CHUNK` (`flags = 1`) frame.
+- **Text & URL Routing:** Incoming `.url` (or `http://`/`https://`) text opens via `NSWorkspace.shared.open`; all other text (plain text, OTPs, phone numbers, unclassified) copies to `NSPasteboard.general` without writing to disk. Outgoing plain text must always set a non-empty `textTitle` (`OutboundNearbyConnection.textTitle(for:)`).
+- **QR Code Crypto:** `generateQrCodeKey()` prefixes the 32-byte compressed X coordinate (stripping any leading zero byte) with `[0, 0, 2]`, derives `advertisingContext` and `encryptionKey` via HKDF-SHA256, and signs `authKey` in IEEE P1363 format (`r || s`).
+
+### 2. macOS 27 & Liquid Glass UI (`QuickShare/` & `ShareExtension/`)
+
+- **CLT Build Compatibility (No Swift Macros):** `QuickShare/` is compiled directly by Command Line Tools `swiftc` in `scripts/build-app-without-xcode.sh`. Do not use Swift macros (such as `@State` or `@Observable`) in `QuickShare/`; keep state in `ObservableObject` classes (e.g., `FavouritesStore.draftName`).
+- **Liquid Glass Discipline:**
+  - Never stack glass on glass. Inside `TransferCard` (`NSGlassEffectView`), place progress fills and labels inside a flipped `contentView` using vibrancy-friendly fills.
+  - Use `NSGlassEffectView` with hover tracking (`NSTrackingArea`) for interactive cards/tiles (`TransferCard`, `InteractiveDeviceGlassView`).
+  - In `PreferencesView`, use `Form` with `.formStyle(.grouped)`, `.buttonStyle(.glass)` for secondary actions, `.buttonStyle(.glassProminent)` for primary actions, and `ContentUnavailableView` for empty states. Keep `PreferencesWindowController` without `.fullSizeContentView` so the grouped `Form` does not overlap the titlebar.
+- **Menu Mutation Rules:** Never insert or remove `NSMenuItem`s in the status menu while `statusMenuIsOpen == true`. Call `menu.cancelTracking()` and `menuDidClose(menu)` before removing a dismissed `TransferCard`.
+- **Menu Alignment & Icons:** Align custom menu views using `MenuMetrics.textInset` and apply icons via `MenuIcon.apply(_:_:)` (`preferredImageVisibility = .visible`).
+- **PIN-Free UX & Favourites:** Never surface the UKEY2 PIN in notifications or the Share Extension UI. Favourites auto-accept silently by display name; `AppSettings.shared.autoAccept` accepts with an info notification.
+- **Sandbox Bookmarks:** Custom download folders must use `.withSecurityScope` bookmarks in `UserDefaults`, opened via `startAccessingSecurityScopedResource()`, falling back to Downloads if stale or unwritable.
+
+### 3. Build & Release (`Makefile`, `scripts/`, `QuickShare.xcodeproj`)
+
+- **Minimum Target:** `macOS 27.0` across `Package.swift`, `scripts/build-app-without-xcode.sh`, and `QuickShare.xcodeproj/project.pbxproj`.
+- **Dual-Target Sync:** When adding or renaming `.swift` files in `QuickShare/`, update both `scripts/build-app-without-xcode.sh` and `QuickShare.xcodeproj/project.pbxproj` (ensuring unique `PBXBuildFile` IDs).
+- **Packaging:** Use `ditto -c -k --keepParent` for `.zip` archives so bundle symlinks and permissions stay intact.
+
+---
+
+## Verification Checklist
+
+1. `make clean && make app` — Verifies `QuickShareKit` + CLT `QuickShare.app` build and ad-hoc signing.
+2. `make xcode` — Verifies all 19 Xcode targets (`QuickShareKit`, `ShareExtension`, `QuickShare`).
+3. `swift build` — Verifies standalone `QuickShareKit` SwiftPM compilation.
+4. Confirm tab indentation, no emojis in `.md` files, and no regressions in sandbox entitlements (`_FC9F5ED42C8A._tcp`, `app-sandbox`, `network.client`/`server`).
