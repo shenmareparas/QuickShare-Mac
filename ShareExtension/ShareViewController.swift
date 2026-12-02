@@ -9,6 +9,7 @@
 
 import Foundation
 import Cocoa
+import UniformTypeIdentifiers
 import QuickShareKit
 import QRCode
 
@@ -51,7 +52,7 @@ class ShareViewController: NSViewController, ShareExtensionDelegate{
 			if let attachments = item.attachments {
 			for attachment in attachments as NSArray{
 				let provider=attachment as! NSItemProvider
-				provider.loadItem(forTypeIdentifier: kUTTypeURL as String) { data, err in
+				provider.loadItem(forTypeIdentifier: UTType.url.identifier) { data, err in
 					if let urlData=data as? Data{
 						if let url=URL(dataRepresentation: urlData, relativeTo: nil, isAbsolute: false){
 							self.urls.append(url)
@@ -109,6 +110,14 @@ class ShareViewController: NSViewController, ShareExtensionDelegate{
 		
 		progressDeviceIconWrap!.wantsLayer=true
 		progressDeviceIconWrap!.layer!.masksToBounds=false
+
+		if let progressView=progressView{
+			let glass=NSGlassEffectView(frame: progressView.bounds)
+			glass.autoresizingMask=[.width, .height]
+			glass.cornerRadius=14
+			glass.tintColor=NSColor.controlAccentColor.withAlphaComponent(0.05)
+			progressView.addSubview(glass, positioned: .below, relativeTo: nil)
+		}
 		
 		qrCodeWrapView!.wantsLayer=true
 		qrCodeWrapView!.layer!.masksToBounds=false
@@ -188,11 +197,11 @@ class ShareViewController: NSViewController, ShareExtensionDelegate{
 				filesIcon!.image=NSWorkspace.shared.icon(forFile: urls[0].path)
 			}else if urls[0].scheme=="http" || urls[0].scheme=="https"{
 				filesLabel!.stringValue=urls[0].absoluteString
-				filesIcon!.image=NSImage(named: NSImage.networkName)
+				filesIcon!.image=NSImage(systemSymbolName: "globe", accessibilityDescription: nil)
 			}
 		}else{
 			filesLabel!.stringValue=String.localizedStringWithFormat(NSLocalizedString("NFiles", value: "%d files", comment: ""), urls.count)
-			filesIcon!.image=NSImage(named: NSImage.multipleDocumentsName)
+			filesIcon!.image=NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
 		}
 	}
 	
@@ -325,7 +334,43 @@ extension ShareViewController:NSCollectionViewDataSource{
 		let device=foundDevices[indexPath[1]]
 		item.textField?.stringValue=device.name
 		item.imageView?.image=imageForDeviceType(type: device.type)
+		if item.view.subviews.first(where: { $0 is InteractiveDeviceGlassView }) == nil {
+			let glass=InteractiveDeviceGlassView(frame: item.view.bounds)
+			glass.autoresizingMask=[.width, .height]
+			glass.cornerRadius=12
+			item.view.addSubview(glass, positioned: .below, relativeTo: nil)
+		}
 		return item
+	}
+}
+
+private final class InteractiveDeviceGlassView:NSGlassEffectView{
+	private var trackingArea:NSTrackingArea?
+
+	override func updateTrackingAreas(){
+		super.updateTrackingAreas()
+		if let existing=trackingArea{
+			removeTrackingArea(existing)
+		}
+		let area=NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInActiveApp], owner: self, userInfo: nil)
+		addTrackingArea(area)
+		trackingArea=area
+	}
+
+	override func mouseEntered(with event: NSEvent){
+		super.mouseEntered(with: event)
+		NSAnimationContext.runAnimationGroup { context in
+			context.duration=0.18
+			animator().tintColor=NSColor.controlAccentColor.withAlphaComponent(0.14)
+		}
+	}
+
+	override func mouseExited(with event: NSEvent){
+		super.mouseExited(with: event)
+		NSAnimationContext.runAnimationGroup { context in
+			context.duration=0.18
+			animator().tintColor=nil
+		}
 	}
 }
 

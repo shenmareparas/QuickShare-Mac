@@ -428,9 +428,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		content.sound = .default
 		content.categoryIdentifier="INCOMING_TRANSFERS"
 		content.userInfo=["transferID": transfer.id, "deviceName": device.name]
-		if #available(macOS 11.0, *){
-			NDNotificationCenterHackery.removeDefaultAction(content)
-		}
+		NDNotificationCenterHackery.removeDefaultAction(content)
 		let request=UNNotificationRequest(identifier: "transfer_"+transfer.id, content: content, trigger: nil)
 		UNUserNotificationCenter.current().add(request)
 	}

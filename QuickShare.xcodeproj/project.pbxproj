@@ -24,9 +24,9 @@
 		AA0000000000000000000215 /* SwiftECC in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000712 /* SwiftECC */; };
 		AA0000000000000000000220 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000101 /* AppDelegate.swift */; };
 		AA0000000000000000000221 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000102 /* Preferences.swift */; };
-		AA0000000000000000000223 /* History.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010A /* History.swift */; };
-		AA0000000000000000000224 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010B /* main.swift */; };
-		AA0000000000000000000225 /* Favourites.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010C /* Favourites.swift */; };
+		AA0000000000000000000229 /* History.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010A /* History.swift */; };
+		AA000000000000000000022A /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010B /* main.swift */; };
+		AA000000000000000000022B /* Favourites.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010C /* Favourites.swift */; };
 		AA0000000000000000000228 /* TransferProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010D /* TransferProgress.swift */; };
 		AA0000000000000000000222 /* NDNotificationCenterHackery.m in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000106 /* NDNotificationCenterHackery.m */; };
 		AA0000000000000000000223 /* libQuickShareKit.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000022 /* libQuickShareKit.dylib */; };
@@ -449,10 +449,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000220 /* AppDelegate.swift in Sources */,
-				AA0000000000000000000224 /* main.swift in Sources */,
+				AA000000000000000000022A /* main.swift in Sources */,
 				AA0000000000000000000221 /* Preferences.swift in Sources */,
-				AA0000000000000000000223 /* History.swift in Sources */,
-				AA0000000000000000000225 /* Favourites.swift in Sources */,
+				AA0000000000000000000229 /* History.swift in Sources */,
+				AA000000000000000000022B /* Favourites.swift in Sources */,
 				AA0000000000000000000228 /* TransferProgress.swift in Sources */,
 				AA0000000000000000000222 /* NDNotificationCenterHackery.m in Sources */,
 			);
@@ -506,7 +506,7 @@
 					"DEBUG=1",
 					"$(inherited)",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
@@ -527,7 +527,7 @@
 				ENABLE_NS_ASSERTIONS = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -562,7 +562,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.quickshare.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -600,7 +600,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.quickshare.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -629,7 +629,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.quickshare.mac.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -657,7 +657,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.quickshare.mac.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -678,7 +678,7 @@
 				DEVELOPMENT_TEAM = "";
 				EXECUTABLE_PREFIX = lib;
 				LD_DYLIB_INSTALL_NAME = "$(DYLIB_INSTALL_NAME_BASE:standardizepath)/$(EXECUTABLE_PATH)";
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -697,7 +697,7 @@
 				DEVELOPMENT_TEAM = "";
 				EXECUTABLE_PREFIX = lib;
 				LD_DYLIB_INSTALL_NAME = "$(DYLIB_INSTALL_NAME_BASE:standardizepath)/$(EXECUTABLE_PATH)";
-				MACOSX_DEPLOYMENT_TARGET = 12.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;

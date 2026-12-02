@@ -12,23 +12,13 @@ import ServiceManagement
 import QuickShareKit
 
 /// Thin wrapper around `SMAppService` so the app can register itself as a login
-/// item. `SMAppService` requires macOS 13; on older systems the feature is
-/// reported as unavailable and the preference is hidden.
+/// item.
 enum LoginItem {
-	static var isSupported: Bool {
-		if #available(macOS 13.0, *) { return true }
-		return false
-	}
-
 	static var isEnabled: Bool {
-		if #available(macOS 13.0, *) {
-			return SMAppService.mainApp.status == .enabled
-		}
-		return false
+		SMAppService.mainApp.status == .enabled
 	}
 
 	static func setEnabled(_ enabled: Bool) {
-		guard #available(macOS 13.0, *) else { return }
 		do {
 			if enabled {
 				if SMAppService.mainApp.status != .enabled {
@@ -252,73 +242,58 @@ struct PreferencesView: View {
 	@ObservedObject var favourites=FavouritesStore.shared
 
 	var body: some View {
-		ScrollView{
-			VStack(alignment: .leading, spacing: 14){
-				Text("QuickShare")
-					.font(.title2).bold()
-
+		Form {
+			Section {
 				Toggle(NSLocalizedString("Pref.AutoAccept", value: "Accept incoming transfers automatically", comment: ""), isOn: $settings.autoAccept)
 				Text(NSLocalizedString("Pref.AutoAcceptHint", value: "When off, QuickShare shows a notification with Accept and Decline buttons for every transfer. Text you receive is always copied to your clipboard and links always open in your browser.", comment: ""))
 					.font(.footnote)
 					.foregroundStyle(.secondary)
-					.fixedSize(horizontal: false, vertical: true)
 
 				Toggle(NSLocalizedString("Pref.LaunchAtLogin", value: "Launch QuickShare at login", comment: ""), isOn: $settings.launchAtLogin)
-					.disabled(!LoginItem.isSupported)
-				if LoginItem.isSupported{
-					Text(NSLocalizedString("Pref.LaunchAtLoginHint", value: "QuickShare starts in the menu bar as soon as you log in, ready to receive files.", comment: ""))
-						.font(.footnote)
-						.foregroundStyle(.secondary)
-						.fixedSize(horizontal: false, vertical: true)
-				}else{
-					Text(NSLocalizedString("Pref.LaunchAtLoginUnsupported", value: "Launch at login requires macOS 13 or later.", comment: ""))
-						.font(.footnote)
-						.foregroundStyle(.secondary)
-						.fixedSize(horizontal: false, vertical: true)
+				Text(NSLocalizedString("Pref.LaunchAtLoginHint", value: "QuickShare starts in the menu bar as soon as you log in, ready to receive files.", comment: ""))
+					.font(.footnote)
+					.foregroundStyle(.secondary)
+			} header: {
+				Text(NSLocalizedString("Pref.General", value: "General", comment: ""))
+			}
+
+			Section {
+				Toggle(isOn: $settings.visible) {
+					Label {
+						Text(NSLocalizedString("Pref.VisibleToggle", value: "Visible to other devices", comment: ""))
+					} icon: {
+						Image(systemName: settings.visible ? "eye" : "eye.slash")
+							.contentTransition(.symbolEffect(.replace))
+					}
 				}
-
-				Divider()
-
-				Toggle(NSLocalizedString("Pref.VisibleToggle", value: "Visible to other devices", comment: ""), isOn: $settings.visible)
 				Text(settings.visible
 					? NSLocalizedString("Pref.VisibleHint", value: "Other devices on your network can see this Mac and send to it. Turn this off to hide QuickShare from your network.", comment: "")
 					: NSLocalizedString("Pref.HiddenHint", value: "QuickShare is hidden: other devices cannot see this Mac or send to it. You can still send files and the clipboard from this Mac.", comment: ""))
 					.font(.footnote)
 					.foregroundStyle(.secondary)
-					.fixedSize(horizontal: false, vertical: true)
-
-				Divider()
-
-				receivedFilesSection
-
-				Divider()
-
-				favouritesSection
-
-				Divider()
-
-				VStack(alignment: .leading, spacing: 4){
-					Text(String(format: NSLocalizedString("Pref.DeviceName", value: "Device name: %@", comment: ""), Host.current().localizedName ?? "Mac"))
-				}
-				.font(.footnote)
-				.foregroundStyle(.secondary)
-
-				Spacer(minLength: 0)
+			} header: {
+				Text(NSLocalizedString("Pref.Network", value: "Discovery", comment: ""))
 			}
-			.padding(20)
+
+			receivedFilesSection
+
+			favouritesSection
+
+			Section {
+				LabeledContent(NSLocalizedString("Pref.DeviceNameLabel", value: "Device name", comment: "")) {
+					Text(Host.current().localizedName ?? "Mac")
+						.foregroundStyle(.secondary)
+				}
+			} header: {
+				Text(NSLocalizedString("Pref.ThisMac", value: "This Mac", comment: ""))
+			}
 		}
-		.frame(width: 480, height: 660, alignment: .topLeading)
+		.formStyle(.grouped)
+		.frame(width: 480, height: 640)
 	}
 
 	private var receivedFilesSection: some View {
-		VStack(alignment: .leading, spacing: 8){
-			Text(NSLocalizedString("Pref.ReceivedFiles", value: "Received files", comment: ""))
-				.font(.headline)
-			Text(NSLocalizedString("Pref.ReceivedFilesHint", value: "Files sent to this Mac are saved here. Text you receive goes to your clipboard and links open in your browser, so neither is saved as a file.", comment: ""))
-				.font(.footnote)
-				.foregroundStyle(.secondary)
-				.fixedSize(horizontal: false, vertical: true)
-
+		Section {
 			HStack(spacing: 8){
 				Image(systemName: "folder")
 					.foregroundStyle(.secondary)
@@ -331,18 +306,25 @@ struct PreferencesView: View {
 					Button(NSLocalizedString("Pref.ReceivedFilesReset", value: "Use Downloads", comment: "")){
 						settings.resetReceivedFilesDirectory()
 					}
+					.buttonStyle(.glass)
 				}
 				Button(NSLocalizedString("Pref.ReceivedFilesChoose", value: "Choose…", comment: "")){
 					chooseReceivedFilesFolder()
 				}
+				.buttonStyle(.glass)
 			}
+
+			Text(NSLocalizedString("Pref.ReceivedFilesHint", value: "Files sent to this Mac are saved here. Text you receive goes to your clipboard and links open in your browser, so neither is saved as a file.", comment: ""))
+				.font(.footnote)
+				.foregroundStyle(.secondary)
 
 			if let error=settings.receivedFilesError{
 				Text(error)
 					.font(.footnote)
 					.foregroundStyle(.red)
-					.fixedSize(horizontal: false, vertical: true)
 			}
+		} header: {
+			Text(NSLocalizedString("Pref.ReceivedFiles", value: "Received files", comment: ""))
 		}
 	}
 
@@ -360,18 +342,15 @@ struct PreferencesView: View {
 	}
 
 	private var favouritesSection: some View {
-		VStack(alignment: .leading, spacing: 8){
-			Text(NSLocalizedString("Pref.Favourites", value: "Favourite devices", comment: ""))
-				.font(.headline)
-			Text(NSLocalizedString("Pref.FavouritesHint", value: "Transfers from these devices are accepted automatically and silently — no notification is shown. You can also trust a device from its transfer notification with “Always Accept”.", comment: ""))
-				.font(.footnote)
-				.foregroundStyle(.secondary)
-				.fixedSize(horizontal: false, vertical: true)
-
+		Section {
 			if favourites.names.isEmpty{
-				Text(NSLocalizedString("Pref.NoFavourites", value: "No favourite devices yet.", comment: ""))
-					.font(.footnote)
-					.foregroundStyle(.secondary)
+				ContentUnavailableView {
+					Label(NSLocalizedString("Pref.NoFavourites", value: "No favourite devices yet.", comment: ""), systemImage: "star.slash")
+				} description: {
+					Text(NSLocalizedString("Pref.FavouritesHint", value: "Transfers from these devices are accepted automatically and silently — no notification is shown. You can also trust a device from its transfer notification with “Always Accept”.", comment: ""))
+				}
+				.frame(maxWidth: .infinity)
+				.padding(.vertical, 4)
 			}else{
 				ForEach(favourites.names, id: \.self){ name in
 					HStack(spacing: 8){
@@ -395,7 +374,16 @@ struct PreferencesView: View {
 					.textFieldStyle(.roundedBorder)
 					.onSubmit(addFavourite)
 				Button(NSLocalizedString("Pref.Add", value: "Add", comment: ""), action: addFavourite)
+					.buttonStyle(.glassProminent)
 					.disabled(favourites.draftName.trimmingCharacters(in: .whitespaces).isEmpty)
+			}
+		} header: {
+			Text(NSLocalizedString("Pref.Favourites", value: "Favourite devices", comment: ""))
+		} footer: {
+			if !favourites.names.isEmpty{
+				Text(NSLocalizedString("Pref.FavouritesHint", value: "Transfers from these devices are accepted automatically and silently — no notification is shown. You can also trust a device from its transfer notification with “Always Accept”.", comment: ""))
+					.font(.footnote)
+					.foregroundStyle(.secondary)
 			}
 		}
 	}
@@ -418,6 +406,8 @@ final class PreferencesWindowController {
 			let w=NSWindow(contentViewController: hosting)
 			w.title=NSLocalizedString("Pref.WindowTitle", value: "QuickShare Preferences", comment: "")
 			w.styleMask=[.titled, .closable]
+			w.titlebarAppearsTransparent=true
+			w.isMovableByWindowBackground=true
 			w.isReleasedWhenClosed=false
 			w.center()
 			window=w

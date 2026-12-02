@@ -13,7 +13,7 @@ import PackageDescription
 let package = Package(
 	name: "QuickShareKit",
 	platforms: [
-		.macOS(.v12)
+		.macOS("27.0")
 	],
 	products: [
 		.library(name: "QuickShareKit", targets: ["QuickShareKit"])

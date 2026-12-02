@@ -80,12 +80,9 @@ enum MenuIcon{
 	/// Puts an icon on a menu item.
 	static func apply(_ item:NSMenuItem, _ symbolName:String){
 		item.image=symbol(symbolName)
-		// From macOS 27 AppKit decides for itself whether item images are worth
-		// showing, and usually decides they are not. Every actionable row in
-		// this menu is built around its icon, so ask for it to be shown.
-		if #available(macOS 27.0, *){
-			item.preferredImageVisibility = .visible
-		}
+		// AppKit on macOS 27 hides menu item images by default unless requested.
+		// Every actionable row in this menu is built around its icon.
+		item.preferredImageVisibility = .visible
 	}
 }
 
@@ -163,9 +160,7 @@ enum MenuMetrics{
 		if let image=image{
 			item.image=image
 			// Measure the menu as the panel asks it to be drawn, icons included.
-			if #available(macOS 27.0, *){
-				item.preferredImageVisibility = .visible
-			}
+			item.preferredImageVisibility = .visible
 		}
 		menu.addItem(item)
 		menu.update()
@@ -288,14 +283,22 @@ final class FileRowView:LayerBackgroundView{
 
 // MARK: - Card
 
-/// One transfer: the percentage and rate on top, then a line per file.
-final class TransferCard:LayerBackgroundView{
+/// A flipped container view so AppKit subviews inside `NSGlassEffectView` use
+/// top-left coordinates.
+private final class FlippedContentView:NSView{
+	override var isFlipped:Bool{ true }
+}
+
+/// One transfer: the percentage and rate on top, then a line per file, backed
+/// by a macOS 27 `NSGlassEffectView`.
+final class TransferCard:NSView{
 
 	/// How far the card sits in from the edges of its menu row, so it does not
 	/// touch the edges of the menu itself.
 	static let boxInset:CGFloat=6
 	/// Files listed individually before the rest are summarised.
 	static let maxFileRows=6
+	private static let cardCornerRadius:CGFloat=12
 
 	/// Where the card's text starts, from the card's own left edge: the row's
 	/// title column, less the box inset the card sits behind, so the card's
@@ -310,6 +313,8 @@ final class TransferCard:LayerBackgroundView{
 	private static let rateHeight:CGFloat=15
 	private static let closeSize:CGFloat=20
 
+	private let glassView=NSGlassEffectView()
+	private let cardContent=FlippedContentView()
 	private let progressFill=LayerBackgroundView()
 	private let percentLabel=NSTextField(labelWithString:"")
 	private let detailLabel=NSTextField(labelWithString:"")
@@ -317,6 +322,7 @@ final class TransferCard:LayerBackgroundView{
 	private let rateLabel=NSTextField(labelWithString:"")
 	private let closeButton=NSButton()
 	private var fileRows:[FileRowView]=[]
+	private var trackingArea:NSTrackingArea?
 
 	private var showsDetail=false
 	private var fraction:Double=0
@@ -370,10 +376,17 @@ final class TransferCard:LayerBackgroundView{
 	init(onClose:@escaping ()->Void){
 		self.onClose=onClose
 		super.init(frame: NSRect(x: 0, y: 0, width: MenuMetrics.panelWidth-2*TransferCard.boxInset, height: 78))
-		cornerRadius=12
-		fillColor = NSColor.labelColor.withAlphaComponent(0.06)
 
-		progressFill.fillColor = NSColor.labelColor.withAlphaComponent(0.16)
+		glassView.cornerRadius=TransferCard.cardCornerRadius
+		glassView.tintColor=NSColor.controlAccentColor.withAlphaComponent(0.06)
+		addSubview(glassView)
+
+		cardContent.wantsLayer=true
+		cardContent.layer?.cornerRadius=TransferCard.cardCornerRadius
+		cardContent.layer?.masksToBounds=true
+		glassView.contentView=cardContent
+
+		progressFill.fillColor = NSColor.controlAccentColor.withAlphaComponent(0.14)
 
 		percentLabel.font = .systemFont(ofSize: 13, weight: .semibold)
 		percentLabel.lineBreakMode = .byTruncatingTail
@@ -391,20 +404,46 @@ final class TransferCard:LayerBackgroundView{
 		rateLabel.lineBreakMode = .byTruncatingTail
 
 		closeButton.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: NSLocalizedString("Transfer.Dismiss", value: "Dismiss", comment: ""))
+		closeButton.symbolConfiguration = NSImage.SymbolConfiguration(hierarchicalColor: .tertiaryLabelColor)
 		closeButton.isBordered=false
 		closeButton.bezelStyle = .circular
-		closeButton.contentTintColor = .tertiaryLabelColor
 		closeButton.imagePosition = .imageOnly
 		closeButton.target=self
 		closeButton.action = #selector(closeTapped(_:))
 
 		for view in [progressFill, percentLabel, detailLabel, rateIcon, rateLabel, closeButton] as [NSView]{
-			addSubview(view)
+			cardContent.addSubview(view)
 		}
 	}
 
 	required init?(coder:NSCoder){
 		fatalError("not supported")
+	}
+
+	override func updateTrackingAreas(){
+		super.updateTrackingAreas()
+		if let existing=trackingArea{
+			removeTrackingArea(existing)
+		}
+		let area=NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self, userInfo: nil)
+		addTrackingArea(area)
+		trackingArea=area
+	}
+
+	override func mouseEntered(with event: NSEvent){
+		super.mouseEntered(with: event)
+		NSAnimationContext.runAnimationGroup { context in
+			context.duration=0.18
+			glassView.animator().tintColor=NSColor.controlAccentColor.withAlphaComponent(0.12)
+		}
+	}
+
+	override func mouseExited(with event: NSEvent){
+		super.mouseExited(with: event)
+		NSAnimationContext.runAnimationGroup { context in
+			context.duration=0.18
+			glassView.animator().tintColor=NSColor.controlAccentColor.withAlphaComponent(0.06)
+		}
 	}
 
 	@objc private func closeTapped(_ sender:Any?){
@@ -418,7 +457,7 @@ final class TransferCard:LayerBackgroundView{
 			}
 			fileRows=display.files.map{ _ in FileRowView() }
 			for row in fileRows{
-				addSubview(row)
+				cardContent.addSubview(row)
 			}
 			frame.size.height=TransferCard.height(for: display)
 		}
@@ -442,6 +481,10 @@ final class TransferCard:LayerBackgroundView{
 	}
 
 	override func layout(){
+		super.layout()
+		glassView.frame=bounds
+		cardContent.frame=glassView.bounds
+
 		let width=bounds.width
 		let inset=TransferCard.contentInset
 		let textWidth=max(0, width-inset-TransferCard.closeSize-10-inset)

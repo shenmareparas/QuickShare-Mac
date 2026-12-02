@@ -21,7 +21,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/build"
 APP="$BUILD/QuickShare.app"
 SDK="$(xcrun --show-sdk-path)"
-MIN_MACOS="12.0"
+MIN_MACOS="27.0"
 
 VERSION="${VERSION:-1.0.0}"
 BUILD_NUMBER="${BUILD_NUMBER:-1}"

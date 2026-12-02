@@ -339,11 +339,7 @@ class NearbyConnection{
 	}
 	
 	internal static func hkdf(inputKeyMaterial:SymmetricKey, salt:Data, info:Data, outputByteCount:Int) -> SymmetricKey{
-		if #available(macOS 11.0, *){
-			return HKDF<SHA256>.deriveKey(inputKeyMaterial: inputKeyMaterial, salt: salt, info: info, outputByteCount: outputByteCount)
-		}else{
-			return SymmetricKey(data: hkdfExpand(prk: hkdfExtract(salt: salt, ikm: inputKeyMaterial.data()), info: info, length: outputByteCount))
-		}
+		HKDF<SHA256>.deriveKey(inputKeyMaterial: inputKeyMaterial, salt: salt, info: info, outputByteCount: outputByteCount)
 	}
 	
 	internal func finalizeKeyExchange(peerKey:Securemessage_GenericPublicKey) throws{

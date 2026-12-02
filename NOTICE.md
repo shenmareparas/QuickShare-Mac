@@ -47,7 +47,7 @@ the menu bar glyph.
 The logo is used here only to identify what this app interoperates with, not to
 claim any affiliation with or endorsement by Google. If Google objects to that
 use, remove the generated icons and rebuild with your own artwork — see the
-*Icons* section of the README.
+_Icons_ section of the README.
 
 ## Third-party dependencies
 
