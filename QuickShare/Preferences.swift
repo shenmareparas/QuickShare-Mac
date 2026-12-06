@@ -242,6 +242,26 @@ struct PreferencesView: View {
 	@ObservedObject var favourites=FavouritesStore.shared
 
 	var body: some View {
+		TabView {
+			generalTab
+				.tabItem {
+					Label(NSLocalizedString("Pref.General", value: "General", comment: ""), systemImage: "gearshape")
+				}
+
+			discoveryTab
+				.tabItem {
+					Label(NSLocalizedString("Pref.Network", value: "Discovery", comment: ""), systemImage: "antenna.radiowaves.left.and.right")
+				}
+
+			storageTab
+				.tabItem {
+					Label(NSLocalizedString("Pref.ReceivedFiles", value: "Storage", comment: ""), systemImage: "folder")
+				}
+		}
+		.frame(width: 500, height: 420)
+	}
+
+	private var generalTab: some View {
 		Form {
 			Section {
 				Toggle(NSLocalizedString("Pref.AutoAccept", value: "Accept incoming transfers automatically", comment: ""), isOn: $settings.autoAccept)
@@ -253,10 +273,22 @@ struct PreferencesView: View {
 				Text(NSLocalizedString("Pref.LaunchAtLoginHint", value: "QuickShare starts in the menu bar as soon as you log in, ready to receive files.", comment: ""))
 					.font(.footnote)
 					.foregroundStyle(.secondary)
-			} header: {
-				Text(NSLocalizedString("Pref.General", value: "General", comment: ""))
 			}
 
+			Section {
+				LabeledContent(NSLocalizedString("Pref.DeviceNameLabel", value: "Device name", comment: "")) {
+					Text(Host.current().localizedName ?? "Mac")
+						.foregroundStyle(.secondary)
+				}
+			} header: {
+				Text(NSLocalizedString("Pref.ThisMac", value: "This Mac", comment: ""))
+			}
+		}
+		.formStyle(.grouped)
+	}
+
+	private var discoveryTab: some View {
+		Form {
 			Section {
 				Toggle(isOn: $settings.visible) {
 					Label {
@@ -271,25 +303,18 @@ struct PreferencesView: View {
 					: NSLocalizedString("Pref.HiddenHint", value: "QuickShare is hidden: other devices cannot see this Mac or send to it. You can still send files and the clipboard from this Mac.", comment: ""))
 					.font(.footnote)
 					.foregroundStyle(.secondary)
-			} header: {
-				Text(NSLocalizedString("Pref.Network", value: "Discovery", comment: ""))
 			}
-
-			receivedFilesSection
 
 			favouritesSection
-
-			Section {
-				LabeledContent(NSLocalizedString("Pref.DeviceNameLabel", value: "Device name", comment: "")) {
-					Text(Host.current().localizedName ?? "Mac")
-						.foregroundStyle(.secondary)
-				}
-			} header: {
-				Text(NSLocalizedString("Pref.ThisMac", value: "This Mac", comment: ""))
-			}
 		}
 		.formStyle(.grouped)
-		.frame(width: 480, height: 640)
+	}
+
+	private var storageTab: some View {
+		Form {
+			receivedFilesSection
+		}
+		.formStyle(.grouped)
 	}
 
 	private var receivedFilesSection: some View {

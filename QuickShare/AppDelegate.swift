@@ -15,8 +15,10 @@ import UserNotifications
 import QuickShareKit
 
 @objc(AppDelegate)
-class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSMenuDelegate, MainAppDelegate {
+class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSMenuDelegate, NSPopoverDelegate, MainAppDelegate {
 	private var statusItem:NSStatusItem?
+	private var popover:NSPopover?
+	private var contextMenu:NSMenu?
 	private var clipboardMenu:NSMenu?
 	private var historyMenu:NSMenu?
 	/// The transfer cards currently inserted into the status menu, in order.
@@ -57,6 +59,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		NearbyConnectionManager.shared.mainAppDelegate=self
 		NearbyConnectionManager.shared.onDevicesChanged={ [weak self] in
 			self?.rebuildDeviceMenus()
+			PopoverViewModel.shared.refreshDevices()
 			DevicePickerWindowController.shared.refreshDevices()
 		}
 		NearbyConnectionManager.shared.onOutgoingTransferEvent={ [weak self] deviceID, event in
@@ -158,13 +161,79 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		// jitter as the numbers change.
 		statusItem?.button?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
 		statusItem?.button?.toolTip="QuickShare"
-		statusItem?.menu=menu
+		statusItem?.button?.target=self
+		statusItem?.button?.action=#selector(statusItemClicked(_:))
+		statusItem?.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
 		statusItem?.behavior = .removalAllowed
+		contextMenu=menu
+		setupPopover()
 
 		updateVisibilityMenuState()
 		// Every row has its icon now, so the column they put their titles in can
 		// be measured from them; the cards and the header follow it.
 		MenuMetrics.measure(in: menu)
+	}
+
+	private func setupPopover() {
+		let p = NSPopover()
+		p.behavior = .transient
+		p.animates = true
+		p.delegate = self
+		p.contentViewController = NSHostingController(rootView: MenuBarPopoverView())
+		popover = p
+
+		let vm = PopoverViewModel.shared
+		vm.onAcceptTransfer = { [weak self] id in
+			NearbyConnectionManager.shared.submitUserConsent(transferID: id, accept: true)
+			PopoverViewModel.shared.pendingIncoming.removeAll { $0.id == id }
+			_ = self
+		}
+		vm.onDeclineTransfer = { [weak self] id in
+			NearbyConnectionManager.shared.submitUserConsent(transferID: id, accept: false)
+			self?.activeIncomingTransfers.removeValue(forKey: id)
+			PopoverViewModel.shared.pendingIncoming.removeAll { $0.id == id }
+		}
+		vm.onCancelTransfer = { id in
+			TransferProgressController.shared.dismiss(id: id)
+			PopoverViewModel.shared.activeTransfers = TransferProgressController.shared.transfers
+		}
+		vm.onOpenPreferences = { [weak self] in
+			self?.popover?.performClose(nil)
+			self?.openPreferences(nil)
+		}
+		vm.onQuit = {
+			NSApp.terminate(nil)
+		}
+	}
+
+	@objc private func statusItemClicked(_ sender: Any?) {
+		guard let button = statusItem?.button else { return }
+		if NSApp.currentEvent?.type == .rightMouseUp, let menu = contextMenu {
+			statusItem?.menu = menu
+			button.performClick(nil)
+			statusItem?.menu = nil
+			return
+		}
+		guard let popover = popover else { return }
+		if popover.isShown {
+			popover.performClose(sender)
+		} else {
+			PopoverViewModel.shared.refreshDevices()
+			PopoverViewModel.shared.activeTransfers = TransferProgressController.shared.transfers
+			popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+			NSApp.activate(ignoringOtherApps: true)
+		}
+	}
+
+	func popoverWillShow(_ notification: Notification) {
+		NearbyConnectionManager.shared.startDeviceDiscovery()
+		PopoverViewModel.shared.refreshDevices()
+		startTransferRefreshTimer()
+	}
+
+	func popoverDidClose(_ notification: Notification) {
+		stopTransferRefreshTimer()
+		NearbyConnectionManager.shared.stopDeviceDiscovery()
 	}
 
 	private func deviceSymbol(for type:RemoteDeviceInfo.DeviceType)->String{
@@ -268,12 +337,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 	/// Redraws the cards that are already on screen, without touching the menu
 	/// structure.
 	private func refreshTransferCards(){
+		PopoverViewModel.shared.activeTransfers = TransferProgressController.shared.transfers
 		for display in TransferProgressController.shared.transfers{
 			transferCards[display.id]?.update(display)
 		}
 	}
 
 	private func transfersDidChange(){
+		PopoverViewModel.shared.activeTransfers = TransferProgressController.shared.transfers
 		if statusMenuIsOpen{
 			refreshTransferCards()
 		}else{

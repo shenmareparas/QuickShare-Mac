@@ -77,6 +77,8 @@ xcrun swiftc \
 	-o "$APP/Contents/MacOS/QuickShare" \
 	"$ROOT/QuickShare/main.swift" \
 	"$ROOT/QuickShare/AppDelegate.swift" \
+	"$ROOT/QuickShare/PopoverViewModel.swift" \
+	"$ROOT/QuickShare/MenuBarPopoverView.swift" \
 	"$ROOT/QuickShare/Preferences.swift" \
 	"$ROOT/QuickShare/History.swift" \
 	"$ROOT/QuickShare/Favourites.swift" \

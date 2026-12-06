@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A7EA41C1D7CC43249BEAC130 /* ShareExtensionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F84CF417330C4C0C8BCE4148 /* ShareExtensionView.swift */; };
+		AAECFB04BD0D45EE8F06CFC9 /* MenuBarPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 647408EFC82B4342B0FE20A9 /* MenuBarPopoverView.swift */; };
+		5068F40A5CB145879FEF2611 /* PopoverViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1025104D46A44972A62D5D90 /* PopoverViewModel.swift */; };
 		AA0000000000000000000201 /* offline_wire_formats.pb.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000134 /* offline_wire_formats.pb.swift */; };
 		AA0000000000000000000202 /* securemessage.pb.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000136 /* securemessage.pb.swift */; };
 		AA0000000000000000000203 /* NearbyConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000123 /* NearbyConnection.swift */; };
@@ -105,6 +108,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F84CF417330C4C0C8BCE4148 /* ShareExtensionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareExtensionView.swift; sourceTree = "<group>"; };
+		647408EFC82B4342B0FE20A9 /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPopoverView.swift; sourceTree = "<group>"; };
+		1025104D46A44972A62D5D90 /* PopoverViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverViewModel.swift; sourceTree = "<group>"; };
 		AA0000000000000000000020 /* QuickShare.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuickShare.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000021 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000022 /* libQuickShareKit.dylib */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.dylib"; includeInIndex = 0; path = libQuickShareKit.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -205,6 +211,8 @@
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000101 /* AppDelegate.swift */,
+				647408EFC82B4342B0FE20A9 /* MenuBarPopoverView.swift */,
+				1025104D46A44972A62D5D90 /* PopoverViewModel.swift */,
 				AA000000000000000000010B /* main.swift */,
 				AA0000000000000000000102 /* Preferences.swift */,
 				AA000000000000000000010A /* History.swift */,
@@ -225,6 +233,7 @@
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000110 /* ShareViewController.swift */,
+				F84CF417330C4C0C8BCE4148 /* ShareExtensionView.swift */,
 				AA0000000000000000000111 /* QrCodeBackgroundView.swift */,
 				AA0000000000000000000112 /* DeviceListCell.xib */,
 				AA0000000000000000000113 /* ShareViewController.xib */,
@@ -449,6 +458,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000220 /* AppDelegate.swift in Sources */,
+				AAECFB04BD0D45EE8F06CFC9 /* MenuBarPopoverView.swift in Sources */,
+				5068F40A5CB145879FEF2611 /* PopoverViewModel.swift in Sources */,
 				AA000000000000000000022A /* main.swift in Sources */,
 				AA0000000000000000000221 /* Preferences.swift in Sources */,
 				AA0000000000000000000229 /* History.swift in Sources */,
@@ -463,6 +474,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000230 /* ShareViewController.swift in Sources */,
+				A7EA41C1D7CC43249BEAC130 /* ShareExtensionView.swift in Sources */,
 				AA0000000000000000000231 /* QrCodeBackgroundView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

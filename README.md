@@ -55,11 +55,10 @@ under **System Settings → General → Login Items & Extensions → Sharing**.
 
 ## Features
 
-- **A panel, not a bare list.** The dropdown opens with the app's name and this
-  Mac at the top, and every row carries an icon: sending, history, preferences,
-  the received‑files folder, quitting — and an **eye** that shows at a glance
-  whether the Mac is visible to the network. Devices are listed under _Send
-  Clipboard to ▸_ and _Send Files to ▸_ with an icon for their type.
+- **A Liquid Glass popover, not a bare menu.** Click the menu bar icon to open
+  a live-updating popover with your Mac's name, a visibility toggle (`eye` /
+  `eye.slash`), drag-and-drop file staging, nearby devices with one-click Send
+  and Send Clipboard buttons, live transfer progress, and recent history.
 - **Received text goes to the clipboard.** Plain text messages are never written
   to disk; they land on your clipboard, and you get a notification with a
   preview.

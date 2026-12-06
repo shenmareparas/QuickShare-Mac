@@ -5,8 +5,8 @@
 Full-stack agent for `QuickShare-Mac` covering:
 
 - `QuickShareKit/` — Nearby Share / Quick Share Wi-Fi LAN protocol, UKEY2/HKDF/AES-CBC/HMAC-SHA256 cryptography, Bonjour discovery/advertisement, and SwiftProtobuf models.
-- `QuickShare/` — macOS 27 menu bar host app (`AppDelegate`, `TransferProgress`, `Preferences`, `History`, `Favourites`, `NDNotificationCenterHackery`).
-- `ShareExtension/` — macOS Finder Share Extension (`ShareViewController`, `QrCodeBackgroundView`, `.xib` UI).
+- `QuickShare/` — macOS 27 menu bar host app (`AppDelegate`, `MenuBarPopoverView`, `PopoverViewModel`, `TransferProgress`, `Preferences`, `History`, `Favourites`, `NDNotificationCenterHackery`).
+- `ShareExtension/` — macOS Finder Share Extension (`ShareViewController`, `ShareExtensionView`, `QrCodeBackgroundView`).
 - `Makefile`, `Package.swift`, `QuickShare.xcodeproj/`, `scripts/`, and `.github/workflows/build.yml`.
 
 ---
@@ -28,7 +28,8 @@ Full-stack agent for `QuickShare-Mac` covering:
   - Never stack glass on glass. Inside `TransferCard` (`NSGlassEffectView`), place progress fills and labels inside a flipped `contentView` using vibrancy-friendly fills.
   - Use `NSGlassEffectView` with hover tracking (`NSTrackingArea`) for interactive cards/tiles (`TransferCard`, `InteractiveDeviceGlassView`).
   - In `PreferencesView`, use `Form` with `.formStyle(.grouped)`, `.buttonStyle(.glass)` for secondary actions, `.buttonStyle(.glassProminent)` for primary actions, and `ContentUnavailableView` for empty states. Keep `PreferencesWindowController` without `.fullSizeContentView` so the grouped `Form` does not overlap the titlebar.
-- **Menu Mutation Rules:** Never insert or remove `NSMenuItem`s in the status menu while `statusMenuIsOpen == true`. Call `menu.cancelTracking()` and `menuDidClose(menu)` before removing a dismissed `TransferCard`.
+- **Menu Bar Popover:** `AppDelegate` hosts `MenuBarPopoverView` in a transient `NSPopover` (with right-click context menu for Preferences/Quit), avoiding `NSMenu` mutation-while-open issues.
+- **Verification Default:** Always run `make xcode` (the default `make` target) to verify all 19 targets including `ShareExtension.appex`.
 - **Menu Alignment & Icons:** Align custom menu views using `MenuMetrics.textInset` and apply icons via `MenuIcon.apply(_:_:)` (`preferredImageVisibility = .visible`).
 - **PIN-Free UX & Favourites:** Never surface the UKEY2 PIN in notifications or the Share Extension UI. Favourites auto-accept silently by display name; `AppSettings.shared.autoAccept` accepts with an info notification.
 - **Sandbox Bookmarks:** Custom download folders must use `.withSecurityScope` bookmarks in `UserDefaults`, opened via `startAccessingSecurityScopedResource()`, falling back to Downloads if stale or unwritable.
