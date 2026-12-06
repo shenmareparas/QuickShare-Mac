@@ -15,7 +15,7 @@ QuickShare-Mac is a sandboxed macOS menu bar application (`LSUIElement = true`, 
   - `ProtobufSource/` & `Protobuf/` & `GenerateProtobuf.sh` — Google `.proto` definitions (Apache-2.0) and generated `.pb.swift` files.
 - `QuickShare/` — Menu bar host application (`AppDelegate` bootstrapped programmatically in `main.swift` without a main nib).
   - `main.swift` — Sets `NSApplication.shared` activation policy to `.accessory` and attaches `AppDelegate`.
-  - `AppDelegate.swift` — Builds the `NSMenu` status bar UI, handles `UNUserNotificationCenter` consent actions (`ACCEPT`, `ACCEPT_ALWAYS`, `DECLINE`), coordinates `NearbyConnectionManager.shared`, `TransferProgressController.shared`, `HistoryStore.shared`, and `FavouritesStore.shared`.
+  - `AppDelegate.swift` — Builds the `NSMenu` status bar UI, handles `UNUserNotificationCenter` consent actions (`ACCEPT`, `ACCEPT_ALWAYS`, `DECLINE`), coordinates `NearbyConnectionManager.shared`, `TransferProgressController.shared`, `HistoryStore.shared`, `FavouritesStore.shared`, and `DevicePickerWindowController` (file-first **Send Files…** flow).
   - `TransferProgress.swift` — `TransferProgressController` (rate EMA, decay timer, menu bar status string) and AppKit Liquid Glass menu views (`TransferCard` backed by `NSGlassEffectView`, `FileRowView`, `LayerBackgroundView`, `MenuMetrics`, `MenuIcon`).
   - `Preferences.swift` — `AppSettings` (`UserDefaults`-backed `ObservableObject`), `ReceivedFiles` (security-scoped bookmark persistence for custom download folder), `LoginItem` (`SMAppService.mainApp`), and grouped SwiftUI `PreferencesView` (`.formStyle(.grouped)`, `.buttonStyle(.glass)` / `.glassProminent`, `ContentUnavailableView`) hosted in `PreferencesWindowController` (`titlebarAppearsTransparent = true`, without `.fullSizeContentView`).
   - `History.swift` — `HistoryStore` persisting the last 10 transfers (`HistoryItem`, `HistoryKind`) in `UserDefaults` as JSON.
@@ -30,9 +30,10 @@ QuickShare-Mac is a sandboxed macOS menu bar application (`LSUIElement = true`, 
 
 ## Key Technical & Build Constraints
 
-1. **Dual Build Paths (CLT vs Xcode):**
-   - `make` (`scripts/build-app-without-xcode.sh`) builds `QuickShareKit` with `swift build` and compiles `QuickShare/*.swift` + `NDNotificationCenterHackery.m` directly with `xcrun swiftc` and `clang`. This produces an **arm64-only** `build/QuickShare.app` without `ShareExtension`.
-   - `make xcode` (`xcodebuild -project QuickShare.xcodeproj -scheme QuickShare -configuration Release build`) builds the full universal app including `ShareExtension` and `.xib` resources.
+1. **Dual Build Paths (Xcode Default vs CLT):**
+   - `make` defaults to `make xcode` (`xcodebuild -project QuickShare.xcodeproj -scheme QuickShare -configuration Release build`), building the full universal app including `ShareExtension` and `.xib` resources.
+   - `make app` (`scripts/build-app-without-xcode.sh`) builds `QuickShareKit` with `swift build` and compiles `QuickShare/*.swift` + `NDNotificationCenterHackery.m` directly with `xcrun swiftc` and `clang`. This produces an **arm64-only** `build/QuickShare.app` without `ShareExtension`.
+   - **Share Extension persistence:** macOS discovers `ShareExtension.appex` via LaunchServices even when `QuickShare.app` is not running, provided the Xcode-built `QuickShare.app` lives in a permanent location (such as `/Applications/QuickShare.app`), has been launched once, and is enabled under System Settings -> General -> Login Items & Extensions -> Sharing. Running `make app` / `make run` afterwards builds `build/QuickShare.app` without `ShareExtension`.
    - **Important Swift constraint:** Code in `QuickShare/` must compile with Command Line Tools `swiftc` alone — avoid Swift macros (such as `@State` or `@Observable`) that require the full Xcode toolchain (see `FavouritesStore.draftName` comment in `QuickShare/Favourites.swift`).
 2. **Dependencies (`Package.swift` / `Package.resolved`):**
    - `apple/swift-protobuf` (`>= 1.21.0`)

@@ -30,8 +30,12 @@ Developer account behind it), so the first launch is blocked by Gatekeeper:
 The prebuilt app is built for **Apple Silicon** and needs macOS 27 or later.
 (On an Intel Mac, build it with Xcode instead — the Command Line Tools cannot
 link Swift for x86_64.) It ships without the Finder **Share extension**, which
-only the Xcode project builds; everything else, including _Send Files to ▸_ and
-_Send Clipboard to ▸_ in the menu bar, works.
+only the Xcode project builds (`make xcode`); everything else, including
+_Send Files to ▸_ and _Send Clipboard to ▸_ in the menu bar, works. If you
+build with `make xcode` and want the Finder Share extension to stay visible
+even when QuickShare is not running or across restarts, copy the Xcode-built
+`QuickShare.app` to `/Applications`, launch it once, and enable **QuickShare**
+under **System Settings → General → Login Items & Extensions → Sharing**.
 
 ## What makes it different
 
@@ -42,7 +46,7 @@ _Send Clipboard to ▸_ in the menu bar, works.
 | **PIN**                          | shown in the notification | **never shown** — just Accept / Decline                   |
 | Accepting                        | notification with PIN     | notification with Accept / Decline (optional auto‑accept) |
 | Trusted devices                  | ✗                         | **favourites auto‑accept silently, no notification**      |
-| Sending files to Android         | Finder → Share → app      | Finder → Share, **or** menu bar → _Send Files to ▸ …_     |
+| Sending files to Android         | Finder → Share → app      | Finder → Share, **or** menu bar → _Send Files…_          |
 | Sending the clipboard to Android | ✗                         | **menu bar → _Send Clipboard to ▸ …_**                    |
 | Transfer progress                | one bar for the transfer  | **a line per file**, with the live rate and time left     |
 | Recent transfer **history**      | ✗                         | **last 10 items, persisted across restarts**              |
@@ -65,7 +69,8 @@ _Send Clipboard to ▸_ in the menu bar, works.
   notification and tap **Accept**.
 - **Optional auto‑accept** in Preferences for a fully hands‑free flow.
 - **Send files to Android.** Right‑click a file in Finder → _Share_ → _QuickShare_,
-  or use the menu bar → _Send Files to ▸_.
+  or use the menu bar → _Send Files…_ (select files first, then pick the
+  target device).
 - **Send your clipboard to Android.** Menu bar → _Send Clipboard to ▸_ and pick a
   discovered device. URLs are advertised to Android as tappable links, other
   text as a text snippet.

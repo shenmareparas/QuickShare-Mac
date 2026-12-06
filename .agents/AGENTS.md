@@ -35,9 +35,12 @@ Full-stack agent for `QuickShare-Mac` covering:
 
 ### 3. Build & Release (`Makefile`, `scripts/`, `QuickShare.xcodeproj`)
 
+- **Default Target:** `make` defaults to `make xcode` (`all: xcode` in `Makefile`), building all targets including `ShareExtension.appex`. `make app` remains available for CLT-only builds.
+
 - **Minimum Target:** `macOS 27.0` across `Package.swift`, `scripts/build-app-without-xcode.sh`, and `QuickShare.xcodeproj/project.pbxproj`.
 - **Dual-Target Sync:** When adding or renaming `.swift` files in `QuickShare/`, update both `scripts/build-app-without-xcode.sh` and `QuickShare.xcodeproj/project.pbxproj` (ensuring unique `PBXBuildFile` IDs).
 - **Packaging:** Use `ditto -c -k --keepParent` for `.zip` archives so bundle symlinks and permissions stay intact.
+- **Share Extension Registration:** `ShareExtension.appex` is only built by `make xcode` (not `make app` / `make run`). For macOS to keep the Share Extension visible when `QuickShare.app` is not running or across restarts, install the Xcode-built `QuickShare.app` in a permanent location (e.g., `/Applications/QuickShare.app`), launch it once so LaunchServices registers `ShareExtension.appex`, and enable it in System Settings -> General -> Login Items & Extensions -> Sharing.
 
 ---
 

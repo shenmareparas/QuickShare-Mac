@@ -10,6 +10,7 @@
 //
 
 import Cocoa
+import SwiftUI
 import UserNotifications
 import QuickShareKit
 
@@ -17,7 +18,6 @@ import QuickShareKit
 class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSMenuDelegate, MainAppDelegate {
 	private var statusItem:NSStatusItem?
 	private var clipboardMenu:NSMenu?
-	private var filesMenu:NSMenu?
 	private var historyMenu:NSMenu?
 	/// The transfer cards currently inserted into the status menu, in order.
 	private var transferItems:[NSMenuItem]=[]
@@ -57,6 +57,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		NearbyConnectionManager.shared.mainAppDelegate=self
 		NearbyConnectionManager.shared.onDevicesChanged={ [weak self] in
 			self?.rebuildDeviceMenus()
+			DevicePickerWindowController.shared.refreshDevices()
 		}
 		NearbyConnectionManager.shared.onOutgoingTransferEvent={ [weak self] deviceID, event in
 			self?.handleOutgoingEvent(deviceID: deviceID, event: event)
@@ -120,10 +121,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		clipboardItem.submenu=clipboardMenu
 		menu.addItem(clipboardItem)
 
-		filesMenu=NSMenu()
-		let filesItem=NSMenuItem(title: NSLocalizedString("SendFiles", value: "Send Files to", comment: ""), action: nil, keyEquivalent: "")
+		let filesItem=NSMenuItem(title: NSLocalizedString("SendFiles", value: "Send Files…", comment: ""), action: #selector(sendFiles(_:)), keyEquivalent: "")
+		filesItem.target=self
 		MenuIcon.apply(filesItem, "paperplane")
-		filesItem.submenu=filesMenu
 		menu.addItem(filesItem)
 
 		historyMenu=NSMenu()
@@ -206,9 +206,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 	}
 
 	private func rebuildDeviceMenus(){
-		guard let clipboardMenu=clipboardMenu, let filesMenu=filesMenu else {return}
+		guard let clipboardMenu=clipboardMenu else {return}
 		populateDeviceMenu(clipboardMenu, selector: #selector(sendClipboardToDevice(_:)))
-		populateDeviceMenu(filesMenu, selector: #selector(sendFilesToDevice(_:)))
 	}
 
 	func menuWillOpen(_ menu: NSMenu) {
@@ -322,32 +321,33 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 			deviceName: deviceName(forID: deviceID))
 	}
 
-	@objc private func sendFilesToDevice(_ sender:NSMenuItem){
-		guard let deviceID=sender.representedObject as? String else {return}
+	@objc private func sendFiles(_ sender:Any?){
 		let panel=NSOpenPanel()
 		panel.canChooseFiles=true
 		panel.canChooseDirectories=false
 		panel.allowsMultipleSelection=true
-		panel.prompt=NSLocalizedString("Send", comment: "")
+		panel.prompt=NSLocalizedString("ChooseDevice", value: "Choose Device…", comment: "")
 		NSApp.activate(ignoringOtherApps: true)
 		panel.begin { [weak self] response in
 			guard response == .OK, !panel.urls.isEmpty else {return}
 			let urls=panel.urls
-			guard NearbyConnectionManager.shared.startOutgoingTransfer(deviceID: deviceID, delegate: nil, urls: urls) else{
-				self?.showAlert(title: NSLocalizedString("DeviceGone.Title", value: "Device unavailable", comment: ""), message: NSLocalizedString("DeviceGone.Message", value: "That device is no longer reachable. Make sure Quick Share is open on it and try again.", comment: ""))
-				return
+			DevicePickerWindowController.shared.show(for: urls) { [weak self] deviceID in
+				guard NearbyConnectionManager.shared.startOutgoingTransfer(deviceID: deviceID, delegate: nil, urls: urls) else{
+					self?.showAlert(title: NSLocalizedString("DeviceGone.Title", value: "Device unavailable", comment: ""), message: NSLocalizedString("DeviceGone.Message", value: "That device is no longer reachable. Make sure Quick Share is open on it and try again.", comment: ""))
+					return
+				}
+				let title: String
+				if urls.count==1{
+					title=urls[0].lastPathComponent
+				}else{
+					title=String(format: NSLocalizedString("History.NFiles", value: "%d files", comment: ""), urls.count)
+				}
+				self?.pendingOutgoing[deviceID]=PendingOutgoing(
+					kind: .sentFile,
+					title: title,
+					payload: urls.map({$0.path}).joined(separator: "\n"),
+					deviceName: self?.deviceName(forID: deviceID) ?? NSLocalizedString("UnknownDevice", value: "Unknown device", comment: ""))
 			}
-			let title: String
-			if urls.count==1{
-				title=urls[0].lastPathComponent
-			}else{
-				title=String(format: NSLocalizedString("History.NFiles", value: "%d files", comment: ""), urls.count)
-			}
-			self?.pendingOutgoing[deviceID]=PendingOutgoing(
-				kind: .sentFile,
-				title: title,
-				payload: urls.map({$0.path}).joined(separator: "\n"),
-				deviceName: self?.deviceName(forID: deviceID) ?? NSLocalizedString("UnknownDevice", value: "Unknown device", comment: ""))
 		}
 	}
 
@@ -763,4 +763,143 @@ struct PendingOutgoing{
 	let title:String
 	let payload:String?
 	let deviceName:String
+}
+
+// MARK: - Device picker for file-first sending
+
+private final class DevicePickerStore: ObservableObject {
+	@Published var devices: [RemoteDeviceInfo]=[]
+	@Published var fileSummary: String=""
+}
+
+private struct DevicePickerView: View {
+	@ObservedObject var store: DevicePickerStore
+	let onSelect: (String) -> Void
+	let onCancel: () -> Void
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 14) {
+			VStack(alignment: .leading, spacing: 2) {
+				Text(NSLocalizedString("DevicePicker.Title", value: "Send to Device", comment: ""))
+					.font(.headline)
+				Text(store.fileSummary)
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+			}
+
+			if store.devices.isEmpty {
+				ContentUnavailableView(
+					NSLocalizedString("DevicePicker.Searching", value: "Looking for devices…", comment: ""),
+					systemImage: "antenna.radiowaves.left.and.right",
+					description: Text(NSLocalizedString("DevicePicker.Hint", value: "Make sure Quick Share is open on the receiving device.", comment: ""))
+				)
+				.frame(maxWidth: .infinity, minHeight: 160)
+			} else {
+				ScrollView {
+					VStack(spacing: 6) {
+						ForEach(store.devices, id: \.id) { device in
+							Button {
+								if let id=device.id {
+									onSelect(id)
+								}
+							} label: {
+								HStack(spacing: 10) {
+									Image(systemName: symbolName(for: device.type))
+										.frame(width: 20)
+									Text(device.name)
+										.frame(maxWidth: .infinity, alignment: .leading)
+									Image(systemName: "chevron.right")
+										.font(.caption)
+										.foregroundStyle(.secondary)
+								}
+								.padding(.horizontal, 12)
+								.padding(.vertical, 8)
+							}
+							.buttonStyle(.glass)
+						}
+					}
+				}
+				.frame(minHeight: 160, maxHeight: 240)
+			}
+
+			HStack {
+				Spacer()
+				Button(NSLocalizedString("Cancel", value: "Cancel", comment: ""), action: onCancel)
+					.keyboardShortcut(.cancelAction)
+			}
+		}
+		.padding(16)
+		.frame(width: 340)
+	}
+
+	private func symbolName(for type: RemoteDeviceInfo.DeviceType) -> String {
+		switch type {
+		case .phone: return "iphone"
+		case .tablet: return "ipad"
+		case .computer: return "laptopcomputer"
+		default: return "tv"
+		}
+	}
+}
+
+final class DevicePickerWindowController: NSObject, NSWindowDelegate {
+	static let shared=DevicePickerWindowController()
+
+	private var window: NSWindow?
+	private let store=DevicePickerStore()
+	private var onSelectHandler: ((String) -> Void)?
+
+	func show(for urls: [URL], onSelect: @escaping (String) -> Void) {
+		onSelectHandler=onSelect
+		if urls.count==1 {
+			store.fileSummary=urls[0].lastPathComponent
+		} else {
+			store.fileSummary=String(format: NSLocalizedString("History.NFiles", value: "%d files", comment: ""), urls.count)
+		}
+		refreshDevices()
+		NearbyConnectionManager.shared.startDeviceDiscovery()
+
+		if window==nil {
+			let view=DevicePickerView(
+				store: store,
+				onSelect: { [weak self] deviceID in
+					self?.select(deviceID)
+				},
+				onCancel: { [weak self] in
+					self?.close()
+				}
+			)
+			let hosting=NSHostingController(rootView: view)
+			let win=NSWindow(contentViewController: hosting)
+			win.title=NSLocalizedString("DevicePicker.WindowTitle", value: "Send Files", comment: "")
+			win.styleMask=[.titled, .closable]
+			win.isReleasedWhenClosed=false
+			win.delegate=self
+			win.center()
+			window=win
+		}
+
+		window?.makeKeyAndOrderFront(nil)
+		NSApp.activate(ignoringOtherApps: true)
+	}
+
+	func refreshDevices() {
+		store.devices=NearbyConnectionManager.shared.discoveredDevices
+	}
+
+	private func select(_ deviceID: String) {
+		let handler=onSelectHandler
+		close()
+		handler?(deviceID)
+	}
+
+	private func close() {
+		window?.close()
+	}
+
+	func windowWillClose(_ notification: Notification) {
+		onSelectHandler=nil
+		NearbyConnectionManager.shared.stopDeviceDiscovery()
+	}
 }

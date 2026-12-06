@@ -16,7 +16,7 @@ APP := build/QuickShare.app
 
 .PHONY: all app run package icons xcode clean help
 
-all: app
+all: xcode
 
 ## Build the menu bar app.
 app:
