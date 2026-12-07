@@ -36,7 +36,18 @@
 @implementation NDNotificationCenterHackery
 
 + (void)removeDefaultAction:(UNMutableNotificationContent*) content{
-	content.hasDefaultAction=false;
+	if ([content respondsToSelector:@selector(setHasDefaultAction:)]) {
+		content.hasDefaultAction = false;
+	}
+}
+
++ (void)configureAirDropStyle:(UNMutableNotificationContent*) content{
+	if ([content respondsToSelector:@selector(setHasDefaultAction:)]) {
+		content.hasDefaultAction = false;
+	}
+	if ([content respondsToSelector:@selector(setShouldDisplayActionsInline:)]) {
+		content.shouldDisplayActionsInline = true;
+	}
 }
 
 @end

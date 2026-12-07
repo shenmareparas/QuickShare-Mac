@@ -48,13 +48,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 				DispatchQueue.main.async { self.showNotificationsDeniedAlert() }
 			}
 		}
-		let incomingTransfersCategory=UNNotificationCategory(identifier: "INCOMING_TRANSFERS", actions: [
-			UNNotificationAction(identifier: "ACCEPT", title: NSLocalizedString("Accept", comment: ""), options: []),
-			UNNotificationAction(identifier: "ACCEPT_ALWAYS", title: NSLocalizedString("AcceptAlways", value: "Always Accept", comment: ""), options: []),
-			UNNotificationAction(identifier: "DECLINE", title: NSLocalizedString("Decline", comment: ""))
-		], intentIdentifiers: [])
-		let infoCategory=UNNotificationCategory(identifier: "INFO", actions: [], intentIdentifiers: [])
-		nc.setNotificationCategories([incomingTransfersCategory, infoCategory])
+		TransferNotificationManager.shared.registerCategories()
 
 		NearbyConnectionManager.shared.mainAppDelegate=self
 		NearbyConnectionManager.shared.onDevicesChanged={ [weak self] in
@@ -184,20 +178,24 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		p.contentViewController = hosting
 		popover = p
 
+		TransferProgressHUDController.shared.onCancelTransfer = { [weak self] id in
+			self?.cancelTransfer(id: id)
+		}
+
 		let vm = PopoverViewModel.shared
-		vm.onAcceptTransfer = { [weak self] id in
+		vm.onAcceptTransfer = { id in
+			TransferNotificationManager.shared.clearTransferNotification(id: id, direction: .receiving)
 			NearbyConnectionManager.shared.submitUserConsent(transferID: id, accept: true)
 			PopoverViewModel.shared.pendingIncoming.removeAll { $0.id == id }
-			_ = self
 		}
 		vm.onDeclineTransfer = { [weak self] id in
 			NearbyConnectionManager.shared.submitUserConsent(transferID: id, accept: false)
 			self?.activeIncomingTransfers.removeValue(forKey: id)
 			PopoverViewModel.shared.pendingIncoming.removeAll { $0.id == id }
+			TransferNotificationManager.shared.clearTransferNotification(id: id, direction: .receiving)
 		}
-		vm.onCancelTransfer = { id in
-			TransferProgressController.shared.dismiss(id: id)
-			PopoverViewModel.shared.activeTransfers = TransferProgressController.shared.transfers
+		vm.onCancelTransfer = { [weak self] id in
+			self?.cancelTransfer(id: id)
 		}
 		vm.onOpenPreferences = { [weak self] in
 			self?.popover?.performClose(nil)
@@ -245,6 +243,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 	}
 
 	func popoverWillShow(_ notification: Notification) {
+		TransferProgressHUDController.shared.setSuppressedByPopover(true)
 		NearbyConnectionManager.shared.startDeviceDiscovery()
 		PopoverViewModel.shared.refreshDevices()
 		startTransferRefreshTimer()
@@ -266,6 +265,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 	}
 
 	func popoverDidClose(_ notification: Notification) {
+		TransferProgressHUDController.shared.setSuppressedByPopover(false)
 		stopTransferRefreshTimer()
 		NearbyConnectionManager.shared.stopDeviceDiscovery()
 	}
@@ -355,7 +355,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 				// change rather than one that shifts the open menu.
 				menu.cancelTracking()
 				self.menuDidClose(menu)
-				TransferProgressController.shared.dismiss(id: display.id)
+				self.cancelTransfer(id: display.id)
 			}
 			card.update(display)
 			menu.insertItem(item, at: index)
@@ -371,18 +371,33 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 	/// Redraws the cards that are already on screen, without touching the menu
 	/// structure.
 	private func refreshTransferCards(){
-		PopoverViewModel.shared.activeTransfers = TransferProgressController.shared.transfers
-		for display in TransferProgressController.shared.transfers{
+		let transfers = TransferProgressController.shared.transfers
+		PopoverViewModel.shared.activeTransfers = transfers
+		TransferProgressHUDController.shared.update(transfers: transfers)
+		for display in transfers{
 			transferCards[display.id]?.update(display)
 		}
 	}
 
 	private func transfersDidChange(){
-		PopoverViewModel.shared.activeTransfers = TransferProgressController.shared.transfers
+		let transfers = TransferProgressController.shared.transfers
+		PopoverViewModel.shared.activeTransfers = transfers
+		TransferProgressHUDController.shared.update(transfers: transfers)
 		if statusMenuIsOpen{
 			refreshTransferCards()
 		}else{
 			rebuildTransferSection()
+		}
+	}
+
+	private func cancelTransfer(id: String) {
+		let direction = TransferProgressController.shared.direction(for: id)
+			?? (activeIncomingTransfers[id] != nil ? .receiving : .sending)
+		switch direction {
+		case .receiving:
+			NearbyConnectionManager.shared.cancelIncomingTransfer(id: id)
+		case .sending:
+			NearbyConnectionManager.shared.cancelOutgoingTransfer(id: id)
 		}
 	}
 
@@ -488,15 +503,19 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 				HistoryStore.shared.record(kind: pending.kind, title: pending.title, payload: pending.payload, deviceName: pending.deviceName)
 				rebuildHistoryMenu()
 			}
-			if pending?.kind.isFile == false{
-				postInfoNotification(title: NSLocalizedString("ClipboardSent.Title", value: "Clipboard sent", comment: ""), body: NSLocalizedString("ClipboardSent.Body", value: "The clipboard was shared successfully.", comment: ""))
-			}else{
-				postInfoNotification(title: NSLocalizedString("Sent.Title", value: "Sent", comment: ""), body: NSLocalizedString("Sent.Body", value: "The transfer completed successfully.", comment: ""))
-			}
+			TransferNotificationManager.shared.postSent(
+				id: deviceID,
+				deviceName: pending?.deviceName ?? deviceName(forID: deviceID),
+				summary: pending?.title ?? "",
+				isClipboard: pending?.kind.isFile == false)
 		case .failed(let error):
 			TransferProgressController.shared.finish(id: deviceID)
-			pendingOutgoing.removeValue(forKey: deviceID)
-			postErrorNotification(errorMessage(for: error))
+			let pending=pendingOutgoing.removeValue(forKey: deviceID)
+			TransferNotificationManager.shared.postFailure(
+				id: deviceID,
+				direction: .sending,
+				deviceName: pending?.deviceName ?? deviceName(forID: deviceID),
+				message: errorMessage(for: error))
 		case .progress(let progress):
 			guard let pending=pendingOutgoing[deviceID], pending.kind.isFile else {break}
 			TransferProgressController.shared.update(
@@ -512,53 +531,40 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 	// MARK: - MainAppDelegate (receiving)
 
 	func obtainUserConsent(for transfer: TransferMetadata, from device: RemoteDeviceInfo) {
+		let isFavourite=FavouritesStore.shared.isFavourite(device.name)
 		// Remember the transfer whichever way consent goes: the progress and
 		// completion callbacks are keyed by this id.
-		activeIncomingTransfers[transfer.id]=TransferInfo(device: device, transfer: transfer)
+		activeIncomingTransfers[transfer.id]=TransferInfo(device: device, transfer: transfer, isSilentFavourite: isFavourite)
 		// Favourite devices are trusted: accept silently, with no notification.
-		if FavouritesStore.shared.isFavourite(device.name){
+		if isFavourite{
 			NearbyConnectionManager.shared.submitUserConsent(transferID: transfer.id, accept: true)
 			return
 		}
 		if AppSettings.shared.autoAccept{
 			NearbyConnectionManager.shared.submitUserConsent(transferID: transfer.id, accept: true)
-			postInfoNotification(title: NSLocalizedString("AutoAccepted.Title", value: "Transfer accepted", comment: ""), body: String(format: NSLocalizedString("AutoAccepted.Body", value: "Receiving from %@", comment: ""), device.name))
 			return
 		}
 
-		let content=UNMutableNotificationContent()
-		content.title="QuickShare"
-		content.subtitle=device.name
-		content.body=description(for: transfer, from: device)
-		content.sound = .default
-		content.categoryIdentifier="INCOMING_TRANSFERS"
-		content.userInfo=["transferID": transfer.id, "deviceName": device.name]
-		NDNotificationCenterHackery.removeDefaultAction(content)
-		let request=UNNotificationRequest(identifier: "transfer_"+transfer.id, content: content, trigger: nil)
-		UNUserNotificationCenter.current().add(request)
-	}
-
-	private func description(for transfer:TransferMetadata, from device:RemoteDeviceInfo)->String{
-		if transfer.isTextMessage{
-			return String(format: NSLocalizedString("SendingText", value: "%@ wants to send you text (it will be copied to your clipboard)", comment: ""), device.name)
-		}
-		if let link=transfer.textDescription{
-			return String(format: NSLocalizedString("SendingLink", value: "%@ wants to send you a link: %@", comment: ""), device.name, link)
-		}
-		if transfer.files.count==1{
-			return String(format: NSLocalizedString("SendingFile", value: "%@ wants to send you %@", comment: ""), device.name, transfer.files[0].name)
-		}
-		return String(format: NSLocalizedString("SendingFiles", value: "%@ wants to send you %d files", comment: ""), device.name, transfer.files.count)
+		TransferNotificationManager.shared.postIncomingConsent(for: transfer, from: device)
 	}
 
 	func incomingTransfer(id: String, didFinishWith error: Error?) {
 		TransferProgressController.shared.finish(id: id)
-		guard let transfer=activeIncomingTransfers[id] else {return}
-		defer { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["transfer_"+id]) }
+		guard let transfer=activeIncomingTransfers.removeValue(forKey: id) else {return}
 		if let error=error{
-			postErrorNotification(errorMessage(for: error), title: String(format: NSLocalizedString("TransferError", value: "Failed to receive from %@", comment: ""), transfer.device.name))
+			TransferNotificationManager.shared.postFailure(
+				id: id,
+				direction: .receiving,
+				deviceName: transfer.device.name,
+				message: errorMessage(for: error))
+		} else if !transfer.receivedFileURLs.isEmpty {
+			TransferNotificationManager.shared.postReceivedFiles(
+				id: id,
+				deviceName: transfer.device.name,
+				fileURLs: transfer.receivedFileURLs)
+		} else {
+			TransferNotificationManager.shared.clearTransferNotification(id: id, direction: .receiving)
 		}
-		activeIncomingTransfers.removeValue(forKey: id)
 	}
 
 	func incomingTransfer(id: String, didProgressWith progress: TransferProgress) {
@@ -574,18 +580,30 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		lastTextReceivedFrom=device
 		let deviceName=device?.name ?? unknownDeviceName
 		if isURL{
-			postInfoNotification(title: NSLocalizedString("LinkReceived.Title", value: "Link opened", comment: ""), body: text)
+			TransferNotificationManager.shared.postInfo(
+				title: NSLocalizedString("LinkReceived.Title", value: "Link opened", comment: ""),
+				body: text,
+				linkURL: text)
 			HistoryStore.shared.record(kind: .receivedLink, title: linkSummary(text), payload: text, deviceName: deviceName)
 		}else{
 			let preview=textPreview(text)
-			postInfoNotification(title: NSLocalizedString("TextReceived.Title", value: "Text copied to clipboard", comment: ""), body: preview)
+			TransferNotificationManager.shared.postInfo(
+				title: NSLocalizedString("TextReceived.Title", value: "Text copied to clipboard", comment: ""),
+				body: preview)
 			HistoryStore.shared.record(kind: .receivedText, title: preview, payload: text, deviceName: deviceName)
 		}
 		rebuildHistoryMenu()
 	}
 
-	func incomingFile(at url: URL, from device: RemoteDeviceInfo?) {
-		postInfoNotification(title: NSLocalizedString("FileReceived.Title", value: "File received", comment: ""), body: url.lastPathComponent)
+	func incomingFile(at url: URL, transferID: String, from device: RemoteDeviceInfo?) {
+		if activeIncomingTransfers[transferID] != nil {
+			activeIncomingTransfers[transferID]?.receivedFileURLs.append(url)
+		} else {
+			TransferNotificationManager.shared.postReceivedFiles(
+				id: transferID,
+				deviceName: device?.name ?? unknownDeviceName,
+				fileURLs: [url])
+		}
 		HistoryStore.shared.record(kind: .receivedFile, title: url.lastPathComponent, payload: url.path, deviceName: device?.name ?? unknownDeviceName)
 		rebuildHistoryMenu()
 	}
@@ -722,38 +740,23 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 	}
 
 	func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-		let userInfo=response.notification.request.content.userInfo
-		if let transferID=userInfo["transferID"] as? String{
-			let action=response.actionIdentifier
-			if action=="ACCEPT_ALWAYS"{
-				if let deviceName=userInfo["deviceName"] as? String, !deviceName.isEmpty{
-					FavouritesStore.shared.add(deviceName)
-				}
-				NearbyConnectionManager.shared.submitUserConsent(transferID: transferID, accept: true)
-			}else{
-				NearbyConnectionManager.shared.submitUserConsent(transferID: transferID, accept: action=="ACCEPT")
-				if action != "ACCEPT"{
+		TransferNotificationManager.shared.handleResponse(
+			response,
+			onIncomingConsent: { transferID, accepted in
+				NearbyConnectionManager.shared.submitUserConsent(transferID: transferID, accept: accepted)
+				if !accepted {
 					activeIncomingTransfers.removeValue(forKey: transferID)
 				}
-			}
-		}
-		completionHandler()
+			},
+			completionHandler: completionHandler)
 	}
 
 	private func postInfoNotification(title:String, body:String){
-		let content=UNMutableNotificationContent()
-		content.title=title
-		content.body=body
-		content.categoryIdentifier="INFO"
-		UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+		TransferNotificationManager.shared.postInfo(title: title, body: body)
 	}
 
 	private func postErrorNotification(_ message:String, title:String?=nil){
-		let content=UNMutableNotificationContent()
-		content.title=title ?? NSLocalizedString("Error.Title", value: "QuickShare", comment: "")
-		content.body=message
-		content.categoryIdentifier="INFO"
-		UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+		TransferNotificationManager.shared.postInfo(title: title ?? NSLocalizedString("Error.Title", value: "QuickShare", comment: ""), body: message)
 	}
 
 	private func errorMessage(for error:Error)->String{
@@ -859,6 +862,8 @@ final class StatusMenuHeaderView:NSView{
 struct TransferInfo{
 	let device:RemoteDeviceInfo
 	let transfer:TransferMetadata
+	var receivedFileURLs:[URL]=[]
+	var isSilentFavourite:Bool=false
 }
 
 /// Details of an outgoing transfer, remembered until the matching completion

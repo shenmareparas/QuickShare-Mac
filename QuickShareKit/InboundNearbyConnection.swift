@@ -134,13 +134,19 @@ class InboundNearbyConnection: NearbyConnection{
 	override func processBytesPayload(payload: Data, id: Int64) throws -> Bool {
 		if id==textPayloadID{
 			let text=String(data: payload, encoding: .utf8) ?? ""
-			// Links are opened directly in the default browser.
-			if let url=URL(string: text), let scheme=url.scheme?.lowercased(), scheme=="http" || scheme=="https"{
+			let trimmed=text.trimmingCharacters(in: .whitespacesAndNewlines)
+			// Open web links and custom app URL schemes (e.g. spotify:) when a
+			// registered macOS handler exists; fall back to clipboard otherwise.
+			if let url=URL(string: trimmed),
+			   let scheme=url.scheme?.lowercased(),
+			   scheme != "file",
+			   (scheme=="http" || scheme=="https" || NSWorkspace.shared.urlForApplication(toOpen: url) != nil){
 				NSWorkspace.shared.open(url)
+				delegate?.connection(self, didReceiveText: trimmed, isURL: true)
 			}else{
 				copyToClipboard(text)
+				delegate?.connection(self, didReceiveText: text, isURL: false)
 			}
-			delegate?.connection(self, didReceiveText: text, isURL: true)
 			try sendDisconnectionAndDisconnect()
 			return true
 		}else if plainTextPayloadIDs.contains(id){
@@ -394,6 +400,23 @@ class InboundNearbyConnection: NearbyConnection{
 			}else{
 				self.rejectTransfer()
 			}
+		}
+	}
+
+	func cancel(){
+		NearbyConnection.dispatchQueue.async {
+			guard self.currentState != .disconnected else {return}
+			if self.currentState == .waitingForUserConsent{
+				self.rejectTransfer(with: .reject)
+				return
+			}
+			self.lastError=NearbyError.canceled(reason: .userCanceled)
+			var frame=Sharing_Nearby_Frame()
+			frame.version = .v1
+			frame.v1=Sharing_Nearby_V1Frame()
+			frame.v1.type = .cancel
+			try? self.sendTransferSetupFrame(frame)
+			try? self.sendDisconnectionAndDisconnect()
 		}
 	}
 	

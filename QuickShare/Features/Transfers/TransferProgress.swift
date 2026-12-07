@@ -170,27 +170,37 @@ enum MenuMetrics{
 
 // MARK: - Formatting
 
-private let byteFormatter:ByteCountFormatter={
-	let formatter=ByteCountFormatter()
-	formatter.countStyle = .file
-	formatter.allowedUnits = [.useKB, .useMB, .useGB]
-	return formatter
-}()
+enum TransferFormat{
+	private static let byteFormatter:ByteCountFormatter={
+		let formatter=ByteCountFormatter()
+		formatter.countStyle = .file
+		formatter.allowedUnits = [.useKB, .useMB, .useGB]
+		return formatter
+	}()
+
+	static func bytes(_ bytes:Int64)->String{
+		byteFormatter.string(fromByteCount: max(0, bytes))
+	}
+
+	static func time(_ seconds:Double)->String{
+		let total=Int(seconds.rounded())
+		if total<60{
+			return String(format: NSLocalizedString("Transfer.Seconds", value: "%d s", comment: ""), total)
+		}
+		let minutes=total/60
+		if minutes<60{
+			return String(format: NSLocalizedString("Transfer.Minutes", value: "%d m %d s", comment: ""), minutes, total%60)
+		}
+		return String(format: NSLocalizedString("Transfer.Hours", value: "%d h %d m", comment: ""), minutes/60, minutes%60)
+	}
+}
 
 private func byteString(_ bytes:Int64)->String{
-	byteFormatter.string(fromByteCount: max(0, bytes))
+	TransferFormat.bytes(bytes)
 }
 
 private func timeString(_ seconds:Double)->String{
-	let total=Int(seconds.rounded())
-	if total<60{
-		return String(format: NSLocalizedString("Transfer.Seconds", value: "%d s", comment: ""), total)
-	}
-	let minutes=total/60
-	if minutes<60{
-		return String(format: NSLocalizedString("Transfer.Minutes", value: "%d m %d s", comment: ""), minutes, total%60)
-	}
-	return String(format: NSLocalizedString("Transfer.Hours", value: "%d h %d m", comment: ""), minutes/60, minutes%60)
+	TransferFormat.time(seconds)
 }
 
 // MARK: - Drawing helpers
@@ -576,6 +586,16 @@ final class TransferProgressController{
 		}else{
 			onProgressChanged?()
 		}
+	}
+
+	/// Current display snapshot for a single transfer, if active.
+	func display(for id:String)->TransferDisplay?{
+		active[id]?.display()
+	}
+
+	/// Direction of an active transfer, if still in flight.
+	func direction(for id:String)->TransferDirection?{
+		active[id]?.direction
 	}
 
 	/// Drops a transfer — on completion, failure or cancellation.

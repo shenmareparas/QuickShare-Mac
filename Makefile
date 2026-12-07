@@ -3,6 +3,7 @@
 #   make app        build build/QuickShare.app (Command Line Tools are enough)
 #   make run        build, then launch the app
 #   make package    build + a distributable .dmg and .zip in build/
+#   make release    build with Xcode, package, and publish a GitHub release locally (needs gh)
 #   make icons      regenerate the app/menu bar icons from the logo artwork
 #   make xcode      build with Xcode instead (needs Xcode; makes a universal app)
 #   make clean      remove build/ and .build/
@@ -14,7 +15,7 @@ BUILD_NUMBER ?= 1
 
 APP := build/QuickShare.app
 
-.PHONY: all app run package icons xcode clean help
+.PHONY: all app run package release icons xcode clean help
 
 all: xcode
 
@@ -29,6 +30,18 @@ run: app
 ## Build a .dmg and .zip ready to upload to a release.
 package: app
 	VERSION=$(VERSION) ./scripts/package-release.sh
+
+## Build with Xcode, package .dmg/.zip, and publish a GitHub release locally.
+release:
+	xcodebuild -project QuickShare.xcodeproj -scheme QuickShare -configuration Release -derivedDataPath build/DerivedData build
+	rm -rf "$(APP)"
+	cp -R "build/DerivedData/Build/Products/Release/QuickShare.app" "$(APP)"
+	VERSION=$(VERSION) ./scripts/package-release.sh
+	gh release create "v$(VERSION)" \
+		--title "QuickShare $(VERSION)" \
+		--generate-notes \
+		"build/QuickShare-$(VERSION).dmg" \
+		"build/QuickShare-$(VERSION).zip"
 
 ## Regenerate the icons from scripts/assets/Quickshare.svg.
 icons:

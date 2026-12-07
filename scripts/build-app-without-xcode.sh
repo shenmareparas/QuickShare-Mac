@@ -82,8 +82,10 @@ xcrun swiftc \
 	"$ROOT/QuickShare/Features/MenuBar/MenuBarPopoverView.swift" \
 	"$ROOT/QuickShare/Features/Preferences/Preferences.swift" \
 	"$ROOT/QuickShare/Services/HistoryStore.swift" \
+	"$ROOT/QuickShare/Services/TransferNotificationManager.swift" \
 	"$ROOT/QuickShare/Stores/FavouritesStore.swift" \
 	"$ROOT/QuickShare/Features/Transfers/TransferProgress.swift" \
+	"$ROOT/QuickShare/Features/Transfers/TransferProgressHUD.swift" \
 	"$BUILD/hackery.o" \
 	-lQuickShareKit
 

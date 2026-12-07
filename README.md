@@ -1,253 +1,175 @@
-# QuickShare for macOS
-
-A menu bar app that speaks Google's **Quick Share** (formerly **Nearby Share**)
-protocol, so your Mac can exchange things with Android phones on the same Wi‑Fi
-network.
-
-It is built on the public‑domain protocol core from
-[NearDrop](https://github.com/grishka/NearDrop) and adds the things NearDrop
-leaves out — most importantly a proper **clipboard** story and a **PIN‑free**
-accept flow. See [NOTICE.md](NOTICE.md) for attribution.
-
 <p align="center">
-  <img src="docs/panel.png" width="344" alt="The QuickShare dropdown: QuickShare and this Mac at the top, a transfer in progress showing 9% of 2.6 GB with the rate, the time left and the file being sent, then Visible to everyone on this network, Send Clipboard to, Send Files to, History, Preferences, Open Received Files Folder and Quit QuickShare, each with an icon">
+  <img src="QuickShare/Resources/Assets.xcassets/AppIcon.appiconset/256.png" width="96" height="96" alt="QuickShare App Icon">
 </p>
 
-## Download
+<h1 align="center">QuickShare for macOS</h1>
 
-Grab the latest **`QuickShare-<version>.dmg`** from the
-[Releases](../../releases) page, open it, and drag **QuickShare** into
-**Applications**.
+<p align="center">
+  <strong>Google Quick Share (Nearby Share) for macOS — built for Apple Silicon &amp; Liquid Glass.</strong>
+</p>
 
-The build is ad-hoc signed but **not notarized** (there is no paid Apple
-Developer account behind it), so the first launch is blocked by Gatekeeper:
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#building-from-source">Building</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="#license">License</a>
+</p>
 
-- **Right-click the app → Open**, then confirm — macOS remembers the choice for
-  later launches.
-- If that still doesn't stick:
-  `xattr -dr com.apple.quarantine /Applications/QuickShare.app`
+Exchange files, clipboard text, and links with Android devices on your local Wi-Fi network from a native macOS menu bar app. Derived from the public-domain [NearDrop](https://github.com/grishka/NearDrop) protocol core, QuickShare adds a PIN-free AirDrop-style accept flow, a floating Liquid Glass progress HUD, direct clipboard and custom URL scheme handling, transfer history, and two-way sharing from the menu bar or Finder.
 
-The prebuilt app is built for **Apple Silicon** and needs macOS 27 or later.
-(On an Intel Mac, build it with Xcode instead — the Command Line Tools cannot
-link Swift for x86_64.) It ships without the Finder **Share extension**, which
-only the Xcode project builds (`make xcode`); everything else, including
-_Send Files to ▸_ and _Send Clipboard to ▸_ in the menu bar, works. If you
-build with `make xcode` and want the Finder Share extension to stay visible
-even when QuickShare is not running or across restarts, copy the Xcode-built
-`QuickShare.app` to `/Applications`, launch it once, and enable **QuickShare**
-under **System Settings → General → Login Items & Extensions → Sharing**.
+---
 
-## What makes it different
+## QuickShare vs. NearDrop
 
-| Behaviour                        | NearDrop                  | QuickShare                                                |
-| -------------------------------- | ------------------------- | --------------------------------------------------------- |
-| Receiving **text**               | saves a `.txt` file       | **copies straight to the clipboard**                      |
-| Receiving a **link**             | opens in the browser      | opens in the browser                                      |
-| **PIN**                          | shown in the notification | **never shown** — just Accept / Decline                   |
-| Accepting                        | notification with PIN     | notification with Accept / Decline (optional auto‑accept) |
-| Trusted devices                  | ✗                         | **favourites auto‑accept silently, no notification**      |
-| Sending files to Android         | Finder → Share → app      | Finder → Share, **or** menu bar → _Send Files…_           |
-| Sending the clipboard to Android | ✗                         | **menu bar → _Send Clipboard to ▸ …_**                    |
-| Transfer progress                | one bar for the transfer  | **a line per file**, with the live rate and time left     |
-| Recent transfer **history**      | ✗                         | **last 10 items, persisted across restarts**              |
-| **Launch at login**              | ✗                         | optional toggle in Preferences                            |
-| QR code                          | ✓                         | ✓                                                         |
+| Capability | NearDrop | QuickShare |
+| --- | --- | --- |
+| **Incoming text & OTPs** | Saves a `.txt` file | Copies directly to the clipboard |
+| **Incoming links** | Opens in browser | Opens in browser or registered app (e.g., `spotify:`) |
+| **Consent & PIN** | Notification with 4-digit PIN | PIN-free AirDrop-style **Decline** / **Accept** |
+| **Transfer progress** | Single notification bar | Floating Liquid Glass HUD with native `NSProgressIndicator`, per-file bars in menu, and live menu bar rate |
+| **Completion actions** | Basic notification | **Show in Finder** and **Open** directly from the notification |
+| **Trusted devices** | Not supported | Favourites auto-accept silently (plus optional global auto-accept) |
+| **Sending files** | Finder Share extension only | Finder Share extension **or** menu bar drag-and-drop / file picker |
+| **Sending clipboard** | Not supported | One-click clipboard sharing (auto-detects URLs vs. plain text) |
+| **Transfer history** | Not supported | Last 10 transfers persisted across restarts |
+| **Launch at login** | Not supported | Native `SMAppService` toggle in Preferences |
+| **QR code discovery** | Supported | Supported (for Samsung and other Android devices) |
+
+---
 
 ## Features
 
-- **A Liquid Glass popover, not a bare menu.** Click the menu bar icon to open
-  a live-updating popover with your Mac's name, a visibility toggle (`eye` /
-  `eye.slash`), a draggable Liquid Glass pill tab bar (**Send** / **History**),
-  multi-file drag-and-drop staging, nearby devices with one-click Send and Send
-  Clipboard buttons, live transfer progress, and recent history.
-- **Received text goes to the clipboard.** Plain text messages are never written
-  to disk; they land on your clipboard, and you get a notification with a
-  preview.
-- **Received links open directly in your default browser.**
-- **No PIN.** Quick Share still performs the UKEY2 encrypted key exchange under
-  the hood, but the out‑of‑band PIN is not surfaced. You simply get a
-  notification and tap **Accept**.
-- **Optional auto‑accept** in Preferences for a fully hands‑free flow.
-- **Send files to Android.** Right‑click a file in Finder → _Share_ → _QuickShare_
-  (automatically launches QuickShare in the background if it isn't running), or
-  use the menu bar → _Send Files…_ (select files first, then pick the target
-  device).
-- **Send your clipboard to Android.** Menu bar → _Send Clipboard to ▸_ and pick a
-  discovered device. URLs are advertised to Android as tappable links, other
-  text as a text snippet.
-- **Live transfer progress in the menu.** Open the dropdown while files are
-  moving and each transfer gets its own Liquid Glass card: the progress sweeps
-  across it behind _77% of 266.1 MB_, with the rate in Mbps and the estimated
-  time left. A multi‑file share lists **one line per file**, each with its own
-  thin bar — the file in flight at full contrast, finished ones dimmed, the rest
-  still waiting — windowed around the current file with _N files done_ / _N more
-  files_ standing in for the ends of a long list. Several transfers, sending and
-  receiving alike, are listed at once, and each card has a **×** to dismiss it
-  (the transfer itself carries on). The menu bar shows the live rate — `523 Mbps`
-  — next to the icon, so you can watch a transfer without opening anything.
-- **Choose where received files are saved.** Preferences → _Received files_ →
-  _Choose…_ points QuickShare at any folder; it remembers the choice across
-  launches and falls back to **Downloads** if the folder is later moved or
-  deleted. _Open Received Files Folder_ in the menu bar opens whichever folder
-  that is.
-- **QR code** to make Android discover your Mac (handy on Samsung devices, see
-  below).
-- **Transfer history.** The menu bar keeps the last **10** transfers (received
-  and sent) under _History_. Click an entry to act on it again — copy text back
-  to the clipboard, reopen a link, or reveal a received/sent file in Finder. The
-  list is stored in `UserDefaults`, so it survives relaunches; clear it any time
-  with _History ▸ Clear History_.
-- **Launch at login** (optional). Turn on _Launch QuickShare at login_ in
-  Preferences and the app starts in the menu bar as soon as you log in, powered
-  by the `SMAppService` API.
-- **Favourite devices.** Add a device to your favourites and transfers from it
-  are accepted automatically and **silently** — no notification at all. Trust a
-  device straight from its transfer notification with **Always Accept**, or
-  manage the list by name in Preferences.
-- **Hide from the network** (optional). Uncheck _Visible to other devices_ in
-  Preferences, or click the eye row in the dropdown — it then reads _Hidden from
-  other devices_ — to stop advertising the Mac, so other devices no longer see
-  it or can send to it. You can still send files and the clipboard from this Mac
-  while hidden.
+### Receiving
+- **AirDrop-Style Notifications:** Incoming transfers present a single **Decline** / **Accept** notification (no out-of-band PIN prompt). Completed file transfers offer **Show in Finder** and **Open** actions.
+- **Native Floating Progress HUD:** Active transfers appear in a non-activating Liquid Glass panel in the top-right corner with a native AppKit `NSProgressIndicator` bar, byte counts, speed/ETA, and a **Cancel** button (automatically hidden while the menu bar popover is open).
+- **Direct Clipboard & App Link Routing:** Plain text and OTPs are copied straight to `NSPasteboard.general` without touching disk. Web links (`http://`, `https://`) and non-`file` custom app URL schemes with an installed macOS handler (such as `spotify:`) open directly in their registered app.
+- **Trusted Favourites & Auto-Accept:** Devices added to Favourites in Preferences auto-accept silently with no consent prompt. An optional global auto-accept toggle is also available.
+- **Custom Destination Folder:** Choose any destination folder in **Preferences -> Storage** (persisted via security-scoped bookmarks, falling back to **Downloads** if unavailable).
 
-Everything lives in the menu bar. There is no dock icon and no main window.
+### Sending
+- **Liquid Glass Menu Bar Popover:** Drag and drop files onto the popover, pick files, or send your current clipboard in one click to any discovered Android device.
+- **Finder Share Extension:** Right-click any file in Finder -> **Share -> QuickShare** (automatically launches QuickShare in the background if it is not already running).
+- **Live Per-File Progress & Cancellation:** Track multi-file transfers with per-file progress rows, smoothed Mbps rates, time remaining, and one-click cancellation from the menu bar, popover, or HUD.
+
+### General
+- **Transfer History:** Keeps the last 10 sent and received items (`UserDefaults`). Click any entry to re-copy text, reopen a link, or reveal a file in Finder.
+- **Network Visibility Toggle:** Hide your Mac from nearby devices at any time while retaining the ability to send files and clipboard snippets out.
+- **Sandboxed & Native:** App Sandboxed (`com.apple.security.app-sandbox`), `LSUIElement` menu bar app with no Dock icon, and optional Launch at Login (`SMAppService`).
+
+---
+
+## Installation
+
+1. Download the latest **`QuickShare-<version>.dmg`** from [Releases](../../releases).
+2. Open the DMG and drag **QuickShare.app** into **Applications**.
+3. Because the release is ad-hoc signed and **not notarized**, macOS Gatekeeper blocks the initial launch:
+   - **Right-click `QuickShare.app` -> Open** and confirm (macOS remembers this for future launches), **or**
+   - Run in Terminal:
+     ```sh
+     xattr -dr com.apple.quarantine /Applications/QuickShare.app
+     ```
+4. **Finder Share Extension:** Ensure the Xcode-built `QuickShare.app` is in `/Applications`, launch it once so LaunchServices registers the extension, and enable **QuickShare** under **System Settings -> General -> Login Items & Extensions -> Sharing**.
+
+---
 
 ## Requirements
 
-- macOS 27 or later, on Apple Silicon or Intel.
-- Mac and Android device on the **same Wi‑Fi / LAN**.
-- Nothing else, to build the menu bar app — the Command Line Tools are enough.
-  **Xcode** is only needed for the Finder Share extension (its UI is a `.xib`
-  and needs Interface Builder).
+- **macOS 27.0** or later (Apple Silicon or Intel via Xcode; Apple Silicon via Command Line Tools)
+- Mac and Android device on the **same Wi-Fi / LAN**
+- **Xcode** (for `make` / `make xcode`, universal binaries, `ShareExtension.appex`, and `NotificationExtension.appex`) or **Xcode Command Line Tools** (for `make app` / `swift build`)
 
-## Building
+---
 
-```sh
-make app        # build build/QuickShare.app without Xcode
-make run        # build and launch it
-make package    # build + QuickShare-<version>.dmg and .zip in build/
-```
-
-`make` runs `scripts/build-app-without-xcode.sh`: it builds the protocol core
-with SwiftPM, compiles the app sources, renders `AppIcon.icns` from the asset
-catalog, and assembles and ad-hoc-signs the bundle. No Interface Builder, no
-asset-catalog compiler and no Xcode project required.
-
-The result is **Apple Silicon only**: the Command Line Tools ship their Swift
-compatibility libraries for arm64 alone, so with them not even a hello-world
-Swift program links for x86_64.
-
-With Xcode installed you can build the project instead. That also builds the
-Finder Share extension, and can produce a universal binary:
+## Building from Source
 
 ```sh
-make xcode      # or: open QuickShare.xcodeproj
-```
+# Full Xcode build (default target: builds QuickShare.app + ShareExtension + NotificationExtension)
+make
 
-Select the **QuickShare** scheme and run; Xcode resolves the Swift package
-dependencies (swift-protobuf, SwiftECC, QRCode) on first build.
+# Build and launch without Xcode (Command Line Tools only, arm64)
+make run
 
-To build just the protocol core (no Xcode, no app):
+# Build distributable .dmg and .zip into build/
+make package
 
-```sh
+# Build only the QuickShareKit protocol library via SwiftPM
 swift build
-```
 
-### Icons
-
-The app icon and the menu bar glyph are both generated from
-`scripts/assets/Quickshare.svg` — the official Quick Share logo:
-
-```sh
+# Regenerate app and menu bar icons from scripts/assets/Quickshare.svg
 make icons
+
+# Clean build artifacts
+make clean
 ```
 
-The app icon is the logo's blue circle; the menu bar gets a monochrome template
-of the arrows, which macOS tints to match a light or dark menu bar.
+### Dual Build Notes
+- **`make xcode`** (default `make` target): Builds all 20 targets in `QuickShare.xcodeproj`, including `ShareExtension.appex` and `NotificationExtension.appex`, and supports universal binaries.
+- **`make app`** (`scripts/build-app-without-xcode.sh`): Compiles `QuickShareKit` via SwiftPM and links `QuickShare/` directly with `xcrun swiftc` + `clang`. Produces an arm64-only `build/QuickShare.app` without app extensions.
 
-## Making your Android device visible
+---
 
-Android only starts advertising itself to Macs after it receives a Bluetooth LE
-beacon that macOS applications are not allowed to send. In practice you make the
-connection happen from the Android side:
+## Making Your Android Device Visible
 
-- **Samsung devices:** scan the QR code shown by QuickShare (menu in the share
-  sheet). This is the only option on many Samsung phones.
-- **Other devices:** open the _Google Files_ app and tap **Quick Share**, or use
-  the _Quick Share_ quick settings tile.
+Android devices only advertise over mDNS after receiving a Bluetooth LE beacon that third-party macOS apps cannot broadcast. Initiate discovery from the Android side:
+
+- **Samsung devices:** Scan the QR code displayed in QuickShare's share sheet / preferences.
+- **Other Android devices:** Open **Google Files -> Quick Share** or tap the **Quick Share** quick settings tile.
+
+---
 
 ## Troubleshooting
 
-**My Android device doesn't see my Mac.** The Mac makes itself discoverable by
-advertising a Bonjour service on the LAN, so check, in order:
+**Android doesn't see my Mac:**
+1. **Same network:** Confirm both devices are on the same SSID and subnet (not a guest network or Wi-Fi vs. separate Ethernet VLAN).
+2. **Visibility enabled:** Check **Visible to everyone on this network** in the menu bar and **Visible to other devices** in Preferences.
+3. **Local Network permission:** Enable **QuickShare** under **System Settings -> Privacy & Security -> Local Network**. Without it, macOS silently blocks Bonjour traffic.
+4. **AP / Client isolation:** Public, hotel, or guest routers often block peer-to-peer mDNS traffic between clients.
+5. **VPNs & Firewalls:** Disable active VPNs or allow QuickShare in the macOS firewall.
+6. **Verify Bonjour advertisement from Terminal:**
+   ```sh
+   dns-sd -B _FC9F5ED42C8A._tcp
+   ```
+   A healthy visible Mac prints one active instance.
 
-1. **Both devices on the same network** — the same SSID, not a guest network, and
-   not one on Wi‑Fi while the other is on Ethernet behind a different subnet.
-2. **The Mac is not hidden.** Menu bar → _Visible to everyone on this network_
-   must be checked (and _Visible to other devices_ in Preferences).
-3. **Local Network permission (macOS 15+).** System Settings → Privacy &
-   Security → Local Network → make sure QuickShare is allowed. Without it the
-   system silently blocks all Bonjour traffic.
-4. **Router isolation.** Many routers have "AP/client isolation" or an
-   "isolate clients" option that stops devices from talking to each other; some
-   public/hotel networks do this. mDNS dies with it.
-5. **VPNs and firewalls.** An active VPN on either device can capture or block
-   multicast. The macOS firewall should be off (or QuickShare allowed).
-6. Give Android a few seconds with the Quick Share sheet open, and make sure
-   Google Play services is up to date.
+**Text or OTP rejected as "attachment type not supported":**
+Android classifies shared text as plain text, URLs, phone numbers, addresses, or unclassified sensitive text (such as OTPs). QuickShare accepts all of these, routing non-links directly to `NSPasteboard.general`, and always includes a `textTitle` on outgoing text shares.
 
-You can confirm the Mac side from Terminal — a healthy Mac prints one instance:
+---
 
-```sh
-dns-sd -B _FC9F5ED42C8A._tcp
+## Architecture
+
+```text
+Makefile                          Build, run, package, and icon targets
+Package.swift                     Standalone SwiftPM manifest for QuickShareKit
+QuickShare.xcodeproj/             Xcode project (QuickShare, ShareExtension, NotificationExtension, QuickShareKit)
+QuickShare/                       macOS menu bar host app
+  App/                            main.swift, AppDelegate, bridging header
+  Features/                       MenuBarPopoverView, Preferences, TransferProgress, TransferProgressHUD
+  Stores/                         PopoverViewModel, FavouritesStore
+  Services/                       HistoryStore, TransferNotificationManager
+  Resources/                      Assets, Info.plist, MainMenu.xib, entitlements, NDNotificationCenterHackery
+QuickShareKit/                    Nearby Share protocol, UKEY2/HKDF/AES-CBC/HMAC-SHA256 crypto, Bonjour, Protobuf
+ShareExtension/                   Finder Share Extension (ShareViewController, ShareExtensionView)
+NotificationExtension/            UNNotificationContentExtension for expanded transfer notifications
+scripts/                          CLT build, DMG/ZIP packaging, and SVG-to-iconset scripts
+docs/                             Protocol specification (PROTOCOL.md) and UI screenshot
 ```
 
-**A text/OTP share was rejected as "attachment type not supported".** Android
-labels text shares as plain text, a URL, a phone number or an address, and
-sometimes leaves it unclassified (OTPs are usually marked as sensitive text or a
-phone number). QuickShare accepts all of these — non-links go to the clipboard —
-and always sets a title when sending text back.
-
-## Repository layout
-
-```
-Makefile                Build entry points: make app / run / package / icons
-QuickShare.xcodeproj    Xcode project (app + share extension + kit)
-QuickShare/             Menu bar app (AppDelegate, Preferences, History, resources)
-QuickShareKit/          Nearby Share protocol core (send + receive, clipboard)
-ShareExtension/         macOS Share extension used for "share files to Android"
-scripts/                Build, icon and packaging scripts (see below)
-docs/PROTOCOL.md        Notes on how the protocol works
-docs/panel.png          The screenshot above
-Package.swift           SwiftPM manifest for building QuickShareKit standalone
-```
-
-The scripts, from the no-Xcode build path:
-
-```
-scripts/build-app-without-xcode.sh   Assemble and sign build/QuickShare.app
-scripts/package-release.sh           Produce the .dmg and .zip in build/
-scripts/make-icons.sh                Rasterise the logo and regenerate the icons
-scripts/make-icons.swift             Crop, mask and size the icon set
-scripts/assets/Quickshare.svg        The official logo the icons come from
-```
+---
 
 ## Limitations
 
-These are inherited from the protocol/OS, not from this app:
+These constraints come from the Nearby Share protocol and macOS platform APIs:
 
-- **Wi‑Fi LAN only.** Wi‑Fi Direct, Bluetooth and Wi‑Fi Aware interchangeably
-  used by Google are not available to macOS apps.
-- While visible, your Mac is **visible to everyone on the LAN**. Turn off
-  _Visible to other devices_ to hide it.
-- **Favourites match on the device name.** The protocol does not expose a stable
-  identifier on an incoming connection, so a trusted entry is a convenience, not
-  a security boundary — anyone can claim a device name.
-- Receiving requires the sender to be discoverable (see above).
+- **Wi-Fi LAN only:** Wi-Fi Direct, Bluetooth, and Wi-Fi Aware transports used between mobile devices are not exposed to third-party macOS apps.
+- **LAN-wide visibility:** When visible, your Mac is discoverable by any device on the same LAN. Disable visibility when not in use.
+- **Name-based favourites:** Nearby Share does not expose a stable cryptographic device ID on incoming connections; Favourites match by display name as a convenience, not a security boundary.
+
+---
 
 ## License
 
-The QuickShare app code is MIT licensed (see [LICENSE](LICENSE)). The protocol
-core under `QuickShareKit/` is derived from the public‑domain NearDrop project,
-and the protobuf definitions come from Google under Apache‑2.0 — see
-[NOTICE.md](NOTICE.md).
+- **QuickShare app (`QuickShare/`, `ShareExtension/`, `NotificationExtension/`):** Licensed under the [MIT License](LICENSE).
+- **Protocol core (`QuickShareKit/`):** Derived from the public-domain [NearDrop](https://github.com/grishka/NearDrop) project. See [NOTICE.md](NOTICE.md) for full attribution and third-party notices.

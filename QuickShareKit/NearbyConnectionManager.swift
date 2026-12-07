@@ -181,8 +181,8 @@ public protocol MainAppDelegate:AnyObject{
 	func incomingTransfer(id:String, didProgressWith progress:TransferProgress)
 	/// A text snippet was accepted and copied to the clipboard.
 	func incomingText(_ text:String, isURL:Bool, from device:RemoteDeviceInfo?)
-	/// A file finished downloading to `url`.
-	func incomingFile(at url:URL, from device:RemoteDeviceInfo?)
+	/// A file finished downloading to `url` for `transferID`.
+	func incomingFile(at url:URL, transferID:String, from device:RemoteDeviceInfo?)
 }
 
 public protocol ShareExtensionDelegate:AnyObject{
@@ -402,7 +402,7 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 	
 	func connection(_ connection:InboundNearbyConnection, didReceiveFilesAt url:URL){
 		DispatchQueue.main.async {
-			self.mainAppDelegate?.incomingFile(at: url, from: connection.remoteDeviceInfo)
+			self.mainAppDelegate?.incomingFile(at: url, transferID: connection.id, from: connection.remoteDeviceInfo)
 		}
 	}
 	
@@ -415,6 +415,11 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 	public func submitUserConsent(transferID:String, accept:Bool){
 		guard let conn=activeConnections[transferID] else {return}
 		conn.submitUserConsent(accepted: accept)
+	}
+
+	public func cancelIncomingTransfer(id:String){
+		guard let conn=activeConnections[id] else {return}
+		conn.cancel()
 	}
 	
 	// MARK: - Device discovery

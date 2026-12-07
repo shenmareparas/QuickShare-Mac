@@ -28,9 +28,11 @@
 		AA0000000000000000000220 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000101 /* AppDelegate.swift */; };
 		AA0000000000000000000221 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000102 /* Preferences.swift */; };
 		AA0000000000000000000229 /* History.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010A /* History.swift */; };
+		AA000000000000000000022C /* TransferNotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010E /* TransferNotificationManager.swift */; };
 		AA000000000000000000022A /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010B /* main.swift */; };
 		AA000000000000000000022B /* Favourites.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010C /* Favourites.swift */; };
 		AA0000000000000000000228 /* TransferProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010D /* TransferProgress.swift */; };
+		AA000000000000000000022E /* TransferProgressHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000010F /* TransferProgressHUD.swift */; };
 		AA0000000000000000000222 /* NDNotificationCenterHackery.m in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000106 /* NDNotificationCenterHackery.m */; };
 		AA0000000000000000000223 /* libQuickShareKit.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000022 /* libQuickShareKit.dylib */; };
 		AA0000000000000000000224 /* libQuickShareKit.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000022 /* libQuickShareKit.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
@@ -42,6 +44,8 @@
 		AA0000000000000000000235 /* QRCode in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000713 /* QRCode */; };
 		AA0000000000000000000236 /* libQuickShareKit.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000022 /* libQuickShareKit.dylib */; };
 		AA0000000000000000000237 /* libQuickShareKit.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000022 /* libQuickShareKit.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		AA000000000000000000022D /* NotificationExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000023 /* NotificationExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA0000000000000000000240 /* NotificationViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000150 /* NotificationViewController.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -66,6 +70,13 @@
 			remoteGlobalIDString = AA0000000000000000000012;
 			remoteInfo = QuickShareKit;
 		};
+		AA0000000000000000000404 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000013;
+			remoteInfo = NotificationExtension;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -76,6 +87,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				AA0000000000000000000227 /* ShareExtension.appex in Embed Foundation Extensions */,
+				AA000000000000000000022D /* NotificationExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -110,13 +122,16 @@
 		1025104D46A44972A62D5D90 /* PopoverViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stores/PopoverViewModel.swift; sourceTree = "<group>"; };
 		AA0000000000000000000020 /* QuickShare.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuickShare.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000021 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000023 /* NotificationExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000022 /* libQuickShareKit.dylib */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.dylib"; includeInIndex = 0; path = libQuickShareKit.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000101 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AppDelegate.swift; sourceTree = "<group>"; };
 		AA0000000000000000000102 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Preferences/Preferences.swift; sourceTree = "<group>"; };
 		AA000000000000000000010A /* History.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/HistoryStore.swift; sourceTree = "<group>"; };
+		AA000000000000000000010E /* TransferNotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/TransferNotificationManager.swift; sourceTree = "<group>"; };
 		AA000000000000000000010B /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/main.swift; sourceTree = "<group>"; };
 		AA000000000000000000010C /* Favourites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stores/FavouritesStore.swift; sourceTree = "<group>"; };
 		AA000000000000000000010D /* TransferProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Transfers/TransferProgress.swift; sourceTree = "<group>"; };
+		AA000000000000000000010F /* TransferProgressHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Transfers/TransferProgressHUD.swift; sourceTree = "<group>"; };
 		AA0000000000000000000103 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000104 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
 		AA0000000000000000000105 /* NDNotificationCenterHackery.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Resources/NDNotificationCenterHackery.h; sourceTree = "<group>"; };
@@ -128,6 +143,9 @@
 		AA0000000000000000000114 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
 		AA0000000000000000000115 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000116 /* ShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
+		AA0000000000000000000150 /* NotificationViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationViewController.swift; sourceTree = "<group>"; };
+		AA0000000000000000000151 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AA0000000000000000000152 /* NotificationExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NotificationExtension.entitlements; sourceTree = "<group>"; };
 		AA0000000000000000000120 /* NearbyConnectionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyConnectionManager.swift; sourceTree = "<group>"; };
 		AA0000000000000000000121 /* InboundNearbyConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboundNearbyConnection.swift; sourceTree = "<group>"; };
 		AA0000000000000000000122 /* OutboundNearbyConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutboundNearbyConnection.swift; sourceTree = "<group>"; };
@@ -178,6 +196,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA0000000000000000000332 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -186,6 +211,7 @@
 			children = (
 				AA0000000000000000000030 /* QuickShare */,
 				AA0000000000000000000031 /* ShareExtension */,
+				AA0000000000000000000035 /* NotificationExtension */,
 				AA0000000000000000000032 /* QuickShareKit */,
 				AA0000000000000000000003 /* Products */,
 			);
@@ -196,6 +222,7 @@
 			children = (
 				AA0000000000000000000020 /* QuickShare.app */,
 				AA0000000000000000000021 /* ShareExtension.appex */,
+				AA0000000000000000000023 /* NotificationExtension.appex */,
 				AA0000000000000000000022 /* libQuickShareKit.dylib */,
 			);
 			name = Products;
@@ -210,8 +237,10 @@
 				AA000000000000000000010B /* main.swift */,
 				AA0000000000000000000102 /* Preferences.swift */,
 				AA000000000000000000010A /* History.swift */,
+				AA000000000000000000010E /* TransferNotificationManager.swift */,
 				AA000000000000000000010C /* Favourites.swift */,
 				AA000000000000000000010D /* TransferProgress.swift */,
+				AA000000000000000000010F /* TransferProgressHUD.swift */,
 				AA0000000000000000000104 /* Assets.xcassets */,
 				AA0000000000000000000105 /* NDNotificationCenterHackery.h */,
 				AA0000000000000000000106 /* NDNotificationCenterHackery.m */,
@@ -233,6 +262,16 @@
 				AA0000000000000000000116 /* ShareExtension.entitlements */,
 			);
 			path = ShareExtension;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000035 /* NotificationExtension */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000150 /* NotificationViewController.swift */,
+				AA0000000000000000000151 /* Info.plist */,
+				AA0000000000000000000152 /* NotificationExtension.entitlements */,
+			);
+			path = NotificationExtension;
 			sourceTree = "<group>";
 		};
 		AA0000000000000000000032 /* QuickShareKit */ = {
@@ -307,6 +346,7 @@
 			dependencies = (
 				AA0000000000000000000411 /* PBXTargetDependency */,
 				AA0000000000000000000412 /* PBXTargetDependency */,
+				AA0000000000000000000414 /* PBXTargetDependency */,
 			);
 			name = QuickShare;
 			packageProductDependencies = (
@@ -332,6 +372,23 @@
 			name = ShareExtension;
 			productName = ShareExtension;
 			productReference = AA0000000000000000000021 /* ShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AA0000000000000000000013 /* NotificationExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000641 /* Build configuration list for PBXNativeTarget "NotificationExtension" */;
+			buildPhases = (
+				AA0000000000000000000331 /* Sources */,
+				AA0000000000000000000332 /* Frameworks */,
+				AA0000000000000000000333 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NotificationExtension;
+			productName = NotificationExtension;
+			productReference = AA0000000000000000000023 /* NotificationExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 		AA0000000000000000000012 /* QuickShareKit */ = {
@@ -396,6 +453,7 @@
 			targets = (
 				AA0000000000000000000010 /* QuickShare */,
 				AA0000000000000000000011 /* ShareExtension */,
+				AA0000000000000000000013 /* NotificationExtension */,
 				AA0000000000000000000012 /* QuickShareKit */,
 			);
 		};
@@ -416,6 +474,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000232 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000333 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -452,8 +517,10 @@
 				AA000000000000000000022A /* main.swift in Sources */,
 				AA0000000000000000000221 /* Preferences.swift in Sources */,
 				AA0000000000000000000229 /* History.swift in Sources */,
+				AA000000000000000000022C /* TransferNotificationManager.swift in Sources */,
 				AA000000000000000000022B /* Favourites.swift in Sources */,
 				AA0000000000000000000228 /* TransferProgress.swift in Sources */,
+				AA000000000000000000022E /* TransferProgressHUD.swift in Sources */,
 				AA0000000000000000000222 /* NDNotificationCenterHackery.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -464,6 +531,14 @@
 			files = (
 				AA0000000000000000000230 /* ShareViewController.swift in Sources */,
 				A7EA41C1D7CC43249BEAC130 /* ShareExtensionView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000000000000000000331 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000240 /* NotificationViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -484,6 +559,11 @@
 			isa = PBXTargetDependency;
 			target = AA0000000000000000000012 /* QuickShareKit */;
 			targetProxy = AA0000000000000000000403 /* PBXContainerItemProxy */;
+		};
+		AA0000000000000000000414 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000000000000000000013 /* NotificationExtension */;
+			targetProxy = AA0000000000000000000404 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -666,6 +746,62 @@
 			};
 			name = Release;
 		};
+		AA0000000000000000000541 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = NotificationExtension/NotificationExtension.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = NotificationExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = QuickShare;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.quickshare.mac.NotificationExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		AA0000000000000000000542 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = NotificationExtension/NotificationExtension.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = NotificationExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = QuickShare;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.quickshare.mac.NotificationExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 		AA0000000000000000000531 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -739,6 +875,15 @@
 			buildConfigurations = (
 				AA0000000000000000000531 /* Debug */,
 				AA0000000000000000000532 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000641 /* Build configuration list for PBXNativeTarget "NotificationExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000000000000000000541 /* Debug */,
+				AA0000000000000000000542 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

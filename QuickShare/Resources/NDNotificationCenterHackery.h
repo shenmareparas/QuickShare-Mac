@@ -13,6 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface NDNotificationCenterHackery : NSObject
 
 + (void)removeDefaultAction:(UNMutableNotificationContent*) content;
++ (void)configureAirDropStyle:(UNMutableNotificationContent*) content;
 
 @end
 
