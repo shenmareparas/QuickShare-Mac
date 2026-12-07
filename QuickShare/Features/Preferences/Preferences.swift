@@ -84,7 +84,7 @@ enum ReceivedFiles {
 		}
 		// The scope has to be open before the folder can be tested, or the test
 		// fails for a folder we are in fact allowed to use.
-		url.startAccessingSecurityScopedResource()
+		_ = url.startAccessingSecurityScopedResource()
 		guard FileManager.default.isWritableFile(atPath: url.path) else {
 			NSLog("QuickShare: \(url.path) is no longer writable; saving to Downloads instead")
 			url.stopAccessingSecurityScopedResource()
@@ -108,7 +108,7 @@ enum ReceivedFiles {
 		guard FileManager.default.isWritableFile(atPath: url.path) else {
 			throw ReceivedFilesError.notWritable(url)
 		}
-		url.startAccessingSecurityScopedResource()
+		_ = url.startAccessingSecurityScopedResource()
 		// Close the previous folder only once the new one is open.
 		let previous=customDirectory
 		customDirectory=url
@@ -237,26 +237,107 @@ final class AppSettings: ObservableObject {
 	}
 }
 
+enum PreferencesTab: String, CaseIterable, Identifiable {
+	case general
+	case discovery
+	case storage
+
+	var id: String { rawValue }
+
+	var title: String {
+		switch self {
+		case .general:
+			return NSLocalizedString("Pref.General", value: "General", comment: "")
+		case .discovery:
+			return NSLocalizedString("Pref.Network", value: "Discovery", comment: "")
+		case .storage:
+			return NSLocalizedString("Pref.ReceivedFiles", value: "Storage", comment: "")
+		}
+	}
+
+	var systemImage: String {
+		switch self {
+		case .general:
+			return "gearshape"
+		case .discovery:
+			return "antenna.radiowaves.left.and.right"
+		case .storage:
+			return "folder"
+		}
+	}
+}
+
 struct PreferencesView: View {
 	@ObservedObject var settings=AppSettings.shared
 	@ObservedObject var favourites=FavouritesStore.shared
+	@State private var selectedTab: PreferencesTab = .general
+	@Namespace private var tabNamespace
 
 	var body: some View {
-		TabView {
-			Tab(NSLocalizedString("Pref.General", value: "General", comment: ""), systemImage: "gearshape") {
-				generalTab
-			}
+		VStack(spacing: 0) {
+			tabBar
+				.padding(.top, 14)
+				.padding(.bottom, 6)
 
-			Tab(NSLocalizedString("Pref.Network", value: "Discovery", comment: ""), systemImage: "antenna.radiowaves.left.and.right") {
-				discoveryTab
-			}
-
-			Tab(NSLocalizedString("Pref.ReceivedFiles", value: "Storage", comment: ""), systemImage: "folder") {
-				storageTab
+			Group {
+				switch selectedTab {
+				case .general:
+					generalTab
+				case .discovery:
+					discoveryTab
+				case .storage:
+					storageTab
+				}
 			}
 		}
-		.tabViewStyle(.grouped)
 		.frame(width: 500, height: 420)
+	}
+
+	private var tabBar: some View {
+		GlassEffectContainer(spacing: 4) {
+			HStack(spacing: 4) {
+				ForEach(PreferencesTab.allCases) { tab in
+					let isSelected = selectedTab == tab
+					Button {
+						withAnimation(.snappy(duration: 0.25)) {
+							selectedTab = tab
+						}
+					} label: {
+						Image(systemName: tab.systemImage)
+							.font(.system(size: 14, weight: isSelected ? .semibold : .medium))
+							.foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+							.frame(width: 52, height: 32)
+							.background {
+								if isSelected {
+									Capsule()
+										.fill(.primary.opacity(0.18))
+										.glassEffect(.regular, in: .capsule)
+										.matchedGeometryEffect(id: "activeTab", in: tabNamespace)
+								}
+							}
+							.contentShape(Capsule())
+					}
+					.buttonStyle(.plain)
+					.focusEffectDisabled()
+					.help(tab.title)
+					.accessibilityLabel(tab.title)
+				}
+			}
+			.padding(4)
+			.glassEffect(.regular, in: .capsule)
+			.gesture(
+				DragGesture(minimumDistance: 4)
+					.onChanged { value in
+						let tabs = PreferencesTab.allCases
+						let index = min(max(Int(value.location.x / 56), 0), tabs.count - 1)
+						if selectedTab != tabs[index] {
+							withAnimation(.snappy(duration: 0.25)) {
+								selectedTab = tabs[index]
+							}
+						}
+					}
+			)
+		}
 	}
 
 	private var generalTab: some View {
@@ -367,12 +448,18 @@ struct PreferencesView: View {
 	private var favouritesSection: some View {
 		Section {
 			if favourites.names.isEmpty{
-				ContentUnavailableView {
-					Label(NSLocalizedString("Pref.NoFavourites", value: "No favourite devices yet.", comment: ""), systemImage: "star.slash")
-				} description: {
-					Text(NSLocalizedString("Pref.FavouritesHint", value: "Transfers from these devices are accepted automatically and silently — no notification is shown. You can also trust a device from its transfer notification with “Always Accept”.", comment: ""))
+				HStack(spacing: 10) {
+					Image(systemName: "star.slash")
+						.font(.title3)
+						.foregroundStyle(.secondary)
+					VStack(alignment: .leading, spacing: 2) {
+						Text(NSLocalizedString("Pref.NoFavourites", value: "No favourite devices yet.", comment: ""))
+							.font(.subheadline.weight(.medium))
+						Text(NSLocalizedString("Pref.FavouritesHint", value: "Transfers from favourite devices are accepted automatically without a notification.", comment: ""))
+							.font(.footnote)
+							.foregroundStyle(.secondary)
+					}
 				}
-				.frame(maxWidth: .infinity)
 				.padding(.vertical, 4)
 			}else{
 				ForEach(favourites.names, id: \.self){ name in
@@ -397,7 +484,8 @@ struct PreferencesView: View {
 					.textFieldStyle(.roundedBorder)
 					.onSubmit(addFavourite)
 				Button(NSLocalizedString("Pref.Add", value: "Add", comment: ""), action: addFavourite)
-					.buttonStyle(.glassProminent)
+					.buttonStyle(.glass)
+					.focusEffectDisabled()
 					.disabled(favourites.draftName.trimmingCharacters(in: .whitespaces).isEmpty)
 			}
 		} header: {
@@ -426,14 +514,27 @@ final class PreferencesWindowController {
 	func show(){
 		if window==nil{
 			let hosting=NSHostingController(rootView: PreferencesView())
+			hosting.sizingOptions = .preferredContentSize
 			let w=NSWindow(contentViewController: hosting)
 			w.title=NSLocalizedString("Pref.WindowTitle", value: "QuickShare Preferences", comment: "")
 			w.styleMask=[.titled, .closable]
 			w.titlebarAppearsTransparent=true
 			w.isMovableByWindowBackground=true
 			w.isReleasedWhenClosed=false
-			w.center()
 			window=w
+		}
+		if let w = window {
+			w.contentViewController?.view.layoutSubtreeIfNeeded()
+			if let screen = w.screen ?? NSScreen.main {
+				let visible = screen.visibleFrame
+				let size = w.frame.size
+				w.setFrameOrigin(NSPoint(
+					x: visible.midX - size.width / 2,
+					y: visible.midY - size.height / 2
+				))
+			} else {
+				w.center()
+			}
 		}
 		NSApp.activate(ignoringOtherApps: true)
 		window?.makeKeyAndOrderFront(nil)

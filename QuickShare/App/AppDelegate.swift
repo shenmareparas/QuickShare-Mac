@@ -179,7 +179,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		p.behavior = .transient
 		p.animates = true
 		p.delegate = self
-		p.contentViewController = NSHostingController(rootView: MenuBarPopoverView())
+		let hosting = NSHostingController(rootView: MenuBarPopoverView())
+		hosting.sizingOptions = .preferredContentSize
+		p.contentViewController = hosting
 		popover = p
 
 		let vm = PopoverViewModel.shared
@@ -220,7 +222,24 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		} else {
 			PopoverViewModel.shared.refreshDevices()
 			PopoverViewModel.shared.activeTransfers = TransferProgressController.shared.transfers
-			popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+			if let view = popover.contentViewController?.view {
+				view.layoutSubtreeIfNeeded()
+				let fitting = view.fittingSize
+				if fitting.width > 0, fitting.height > 0 {
+					popover.contentSize = fitting
+				}
+			}
+			let positioningView = button.superview ?? button
+			let rectInView = positioningView.convert(button.bounds, from: button)
+			let anchorRect = NSRect(
+				x: rectInView.minX,
+				y: positioningView.bounds.minY,
+				width: rectInView.width,
+				height: positioningView.bounds.height
+			)
+			let edge: NSRectEdge = positioningView.isFlipped ? .maxY : .minY
+			popover.show(relativeTo: anchorRect, of: positioningView, preferredEdge: edge)
+			ensurePopoverBelowMenuBar()
 			NSApp.activate(ignoringOtherApps: true)
 		}
 	}
@@ -229,6 +248,21 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		NearbyConnectionManager.shared.startDeviceDiscovery()
 		PopoverViewModel.shared.refreshDevices()
 		startTransferRefreshTimer()
+	}
+
+	func popoverDidShow(_ notification: Notification) {
+		ensurePopoverBelowMenuBar()
+	}
+
+	private func ensurePopoverBelowMenuBar() {
+		guard let popoverWindow = popover?.contentViewController?.view.window,
+			  let statusWindow = statusItem?.button?.window else { return }
+		let menuBarBottom = statusWindow.frame.minY
+		if popoverWindow.frame.maxY > menuBarBottom {
+			var frame = popoverWindow.frame
+			frame.origin.y = menuBarBottom - frame.height - 4
+			popoverWindow.setFrame(frame, display: true)
+		}
 	}
 
 	func popoverDidClose(_ notification: Notification) {

@@ -27,8 +27,8 @@ Full-stack agent for `QuickShare-Mac` covering:
 - **Liquid Glass Discipline:**
   - Never stack glass on glass. Inside `TransferCard` (`NSGlassEffectView`), place progress fills and labels inside a flipped `contentView` using vibrancy-friendly fills.
   - Use `NSGlassEffectView` with hover tracking (`NSTrackingArea`) for interactive cards/tiles (`TransferCard`, `InteractiveDeviceGlassView`).
-  - In `PreferencesView`, use `Form` with `.formStyle(.grouped)`, `.buttonStyle(.glass)` for secondary actions, `.buttonStyle(.glassProminent)` for primary actions, and `ContentUnavailableView` for empty states. Keep `PreferencesWindowController` without `.fullSizeContentView` so the grouped `Form` does not overlap the titlebar.
-- **Menu Bar Popover:** `AppDelegate` hosts `MenuBarPopoverView` in a transient `NSPopover` (with right-click context menu for Preferences/Quit), avoiding `NSMenu` mutation-while-open issues.
+  - In `PreferencesView`, use a draggable Liquid Glass pill tab bar (`GlassEffectContainer`, `.glassEffect(.regular, in: .capsule)`), `Form` with `.formStyle(.grouped)`, `.buttonStyle(.glass)`, and `.focusEffectDisabled()`. Keep `PreferencesWindowController` without `.fullSizeContentView` so the grouped `Form` does not overlap the titlebar, and center on `screen.visibleFrame` in `show()`.
+- **Menu Bar Popover:** `AppDelegate` hosts `MenuBarPopoverView` in a transient `NSPopover` (with right-click context menu for Preferences/Quit), using a draggable Liquid Glass pill tab bar (`Send` / `History`), multi-file drag-and-drop staging, and `ensurePopoverBelowMenuBar()` so the popover never overlaps the menu bar icon.
 - **Verification Default:** Always run `make xcode` (the default `make` target) to verify all 19 targets including `ShareExtension.appex`.
 - **Menu Alignment & Icons:** Align custom menu views using `MenuMetrics.textInset` and apply icons via `MenuIcon.apply(_:_:)` (`preferredImageVisibility = .visible`).
 - **PIN-Free UX & Favourites:** Never surface the UKEY2 PIN in notifications or the Share Extension UI. Favourites auto-accept silently by display name; `AppSettings.shared.autoAccept` accepts with an info notification.

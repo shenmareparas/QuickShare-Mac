@@ -46,7 +46,7 @@ under **System Settings → General → Login Items & Extensions → Sharing**.
 | **PIN**                          | shown in the notification | **never shown** — just Accept / Decline                   |
 | Accepting                        | notification with PIN     | notification with Accept / Decline (optional auto‑accept) |
 | Trusted devices                  | ✗                         | **favourites auto‑accept silently, no notification**      |
-| Sending files to Android         | Finder → Share → app      | Finder → Share, **or** menu bar → _Send Files…_          |
+| Sending files to Android         | Finder → Share → app      | Finder → Share, **or** menu bar → _Send Files…_           |
 | Sending the clipboard to Android | ✗                         | **menu bar → _Send Clipboard to ▸ …_**                    |
 | Transfer progress                | one bar for the transfer  | **a line per file**, with the live rate and time left     |
 | Recent transfer **history**      | ✗                         | **last 10 items, persisted across restarts**              |
@@ -57,8 +57,9 @@ under **System Settings → General → Login Items & Extensions → Sharing**.
 
 - **A Liquid Glass popover, not a bare menu.** Click the menu bar icon to open
   a live-updating popover with your Mac's name, a visibility toggle (`eye` /
-  `eye.slash`), drag-and-drop file staging, nearby devices with one-click Send
-  and Send Clipboard buttons, live transfer progress, and recent history.
+  `eye.slash`), a draggable Liquid Glass pill tab bar (**Send** / **History**),
+  multi-file drag-and-drop staging, nearby devices with one-click Send and Send
+  Clipboard buttons, live transfer progress, and recent history.
 - **Received text goes to the clipboard.** Plain text messages are never written
   to disk; they land on your clipboard, and you get a notification with a
   preview.
@@ -122,7 +123,7 @@ Everything lives in the menu bar. There is no dock icon and no main window.
 ## Building
 
 ```sh
-make            # build build/QuickShare.app
+make app        # build build/QuickShare.app without Xcode
 make run        # build and launch it
 make package    # build + QuickShare-<version>.dmg and .zip in build/
 ```
