@@ -21,13 +21,34 @@ class ShareViewController: NSViewController, ShareExtensionDelegate {
 	private var hostingController: NSHostingController<ShareExtensionView>?
 
 	override func loadView() {
+		let contentSize = NSSize(width: 400, height: 340)
 		let hosting = NSHostingController(rootView: ShareExtensionView(viewModel: viewModel))
+		hosting.view.frame = NSRect(origin: .zero, size: contentSize)
 		hostingController = hosting
 		self.view = hosting.view
+		self.preferredContentSize = contentSize
 		self.addChild(hosting)
 
 		wireViewModel()
+		launchHostAppIfNeeded()
 		loadAttachments()
+	}
+
+	private func launchHostAppIfNeeded() {
+		let hostBundleID = "app.quickshare.mac"
+		guard NSRunningApplication.runningApplications(withBundleIdentifier: hostBundleID).isEmpty else {
+			return
+		}
+		// ShareExtension.appex lives at QuickShare.app/Contents/PlugIns/ShareExtension.appex
+		let hostAppURL = Bundle.main.bundleURL
+			.deletingLastPathComponent()
+			.deletingLastPathComponent()
+			.deletingLastPathComponent()
+		guard hostAppURL.pathExtension == "app" else { return }
+
+		let config = NSWorkspace.OpenConfiguration()
+		config.activates = false
+		NSWorkspace.shared.openApplication(at: hostAppURL, configuration: config, completionHandler: nil)
 	}
 
 	private func wireViewModel() {

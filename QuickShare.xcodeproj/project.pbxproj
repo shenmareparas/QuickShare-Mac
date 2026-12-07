@@ -38,10 +38,7 @@
 		AA0000000000000000000226 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000109 /* MainMenu.xib */; };
 		AA0000000000000000000227 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000021 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AA0000000000000000000230 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000110 /* ShareViewController.swift */; };
-		AA0000000000000000000231 /* QrCodeBackgroundView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000111 /* QrCodeBackgroundView.swift */; };
 		AA0000000000000000000232 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000114 /* Assets.xcassets */; };
-		AA0000000000000000000233 /* DeviceListCell.xib in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000112 /* DeviceListCell.xib */; };
-		AA0000000000000000000234 /* ShareViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000113 /* ShareViewController.xib */; };
 		AA0000000000000000000235 /* QRCode in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000713 /* QRCode */; };
 		AA0000000000000000000236 /* libQuickShareKit.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000022 /* libQuickShareKit.dylib */; };
 		AA0000000000000000000237 /* libQuickShareKit.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000022 /* libQuickShareKit.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
@@ -109,30 +106,27 @@
 
 /* Begin PBXFileReference section */
 		F84CF417330C4C0C8BCE4148 /* ShareExtensionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareExtensionView.swift; sourceTree = "<group>"; };
-		647408EFC82B4342B0FE20A9 /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPopoverView.swift; sourceTree = "<group>"; };
-		1025104D46A44972A62D5D90 /* PopoverViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverViewModel.swift; sourceTree = "<group>"; };
+		647408EFC82B4342B0FE20A9 /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/MenuBar/MenuBarPopoverView.swift; sourceTree = "<group>"; };
+		1025104D46A44972A62D5D90 /* PopoverViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stores/PopoverViewModel.swift; sourceTree = "<group>"; };
 		AA0000000000000000000020 /* QuickShare.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuickShare.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000021 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000022 /* libQuickShareKit.dylib */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.dylib"; includeInIndex = 0; path = libQuickShareKit.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
-		AA0000000000000000000101 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
-		AA0000000000000000000102 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
-		AA000000000000000000010A /* History.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = History.swift; sourceTree = "<group>"; };
-		AA000000000000000000010B /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
-		AA000000000000000000010C /* Favourites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Favourites.swift; sourceTree = "<group>"; };
-		AA000000000000000000010D /* TransferProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferProgress.swift; sourceTree = "<group>"; };
-		AA0000000000000000000103 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		AA0000000000000000000104 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		AA0000000000000000000105 /* NDNotificationCenterHackery.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NDNotificationCenterHackery.h; sourceTree = "<group>"; };
-		AA0000000000000000000106 /* NDNotificationCenterHackery.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NDNotificationCenterHackery.m; sourceTree = "<group>"; };
-		AA0000000000000000000107 /* QuickShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuickShare.entitlements; sourceTree = "<group>"; };
-		AA0000000000000000000108 /* QuickShare-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "QuickShare-Bridging-Header.h"; sourceTree = "<group>"; };
-		AA0000000000000000000109 /* MainMenu.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = MainMenu.xib; sourceTree = "<group>"; };
+		AA0000000000000000000101 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AppDelegate.swift; sourceTree = "<group>"; };
+		AA0000000000000000000102 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Preferences/Preferences.swift; sourceTree = "<group>"; };
+		AA000000000000000000010A /* History.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/HistoryStore.swift; sourceTree = "<group>"; };
+		AA000000000000000000010B /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/main.swift; sourceTree = "<group>"; };
+		AA000000000000000000010C /* Favourites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stores/FavouritesStore.swift; sourceTree = "<group>"; };
+		AA000000000000000000010D /* TransferProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Transfers/TransferProgress.swift; sourceTree = "<group>"; };
+		AA0000000000000000000103 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = "<group>"; };
+		AA0000000000000000000104 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
+		AA0000000000000000000105 /* NDNotificationCenterHackery.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Resources/NDNotificationCenterHackery.h; sourceTree = "<group>"; };
+		AA0000000000000000000106 /* NDNotificationCenterHackery.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Resources/NDNotificationCenterHackery.m; sourceTree = "<group>"; };
+		AA0000000000000000000107 /* QuickShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Resources/QuickShare.entitlements; sourceTree = "<group>"; };
+		AA0000000000000000000108 /* QuickShare-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "App/QuickShare-Bridging-Header.h"; sourceTree = "<group>"; };
+		AA0000000000000000000109 /* MainMenu.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = Resources/MainMenu.xib; sourceTree = "<group>"; };
 		AA0000000000000000000110 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
-		AA0000000000000000000111 /* QrCodeBackgroundView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrCodeBackgroundView.swift; sourceTree = "<group>"; };
-		AA0000000000000000000112 /* DeviceListCell.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = DeviceListCell.xib; sourceTree = "<group>"; };
-		AA0000000000000000000113 /* ShareViewController.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = ShareViewController.xib; sourceTree = "<group>"; };
-		AA0000000000000000000114 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		AA0000000000000000000115 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AA0000000000000000000114 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
+		AA0000000000000000000115 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000116 /* ShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
 		AA0000000000000000000120 /* NearbyConnectionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyConnectionManager.swift; sourceTree = "<group>"; };
 		AA0000000000000000000121 /* InboundNearbyConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboundNearbyConnection.swift; sourceTree = "<group>"; };
@@ -234,9 +228,6 @@
 			children = (
 				AA0000000000000000000110 /* ShareViewController.swift */,
 				F84CF417330C4C0C8BCE4148 /* ShareExtensionView.swift */,
-				AA0000000000000000000111 /* QrCodeBackgroundView.swift */,
-				AA0000000000000000000112 /* DeviceListCell.xib */,
-				AA0000000000000000000113 /* ShareViewController.xib */,
 				AA0000000000000000000114 /* Assets.xcassets */,
 				AA0000000000000000000115 /* Info.plist */,
 				AA0000000000000000000116 /* ShareExtension.entitlements */,
@@ -425,8 +416,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000232 /* Assets.xcassets in Resources */,
-				AA0000000000000000000233 /* DeviceListCell.xib in Resources */,
-				AA0000000000000000000234 /* ShareViewController.xib in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -475,7 +464,6 @@
 			files = (
 				AA0000000000000000000230 /* ShareViewController.swift in Sources */,
 				A7EA41C1D7CC43249BEAC130 /* ShareExtensionView.swift in Sources */,
-				AA0000000000000000000231 /* QrCodeBackgroundView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -554,7 +542,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = QuickShare/QuickShare.entitlements;
+				CODE_SIGN_ENTITLEMENTS = QuickShare/Resources/QuickShare.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
@@ -562,7 +550,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = QuickShare/Info.plist;
+				INFOPLIST_FILE = QuickShare/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = QuickShare;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -579,7 +567,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = app.quickshare.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				SWIFT_OBJC_BRIDGING_HEADER = "QuickShare/QuickShare-Bridging-Header.h";
+				SWIFT_OBJC_BRIDGING_HEADER = "QuickShare/App/QuickShare-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 			};
@@ -592,7 +580,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = QuickShare/QuickShare.entitlements;
+				CODE_SIGN_ENTITLEMENTS = QuickShare/Resources/QuickShare.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
@@ -600,7 +588,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = QuickShare/Info.plist;
+				INFOPLIST_FILE = QuickShare/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = QuickShare;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSUIElement = YES;
@@ -617,7 +605,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = app.quickshare.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				SWIFT_OBJC_BRIDGING_HEADER = "QuickShare/QuickShare-Bridging-Header.h";
+				SWIFT_OBJC_BRIDGING_HEADER = "QuickShare/App/QuickShare-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;

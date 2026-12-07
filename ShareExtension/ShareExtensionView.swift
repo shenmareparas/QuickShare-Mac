@@ -66,10 +66,6 @@ struct ShareExtensionView: View {
 
 	private var headerBar: some View {
 		HStack(spacing: 10) {
-			Image(systemName: "paperplane.circle.fill")
-				.font(.title2)
-				.foregroundStyle(.tint)
-
 			VStack(alignment: .leading, spacing: 2) {
 				Text("QuickShare")
 					.font(.headline)

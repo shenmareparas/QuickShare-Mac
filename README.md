@@ -67,9 +67,10 @@ under **System Settings → General → Login Items & Extensions → Sharing**.
   the hood, but the out‑of‑band PIN is not surfaced. You simply get a
   notification and tap **Accept**.
 - **Optional auto‑accept** in Preferences for a fully hands‑free flow.
-- **Send files to Android.** Right‑click a file in Finder → _Share_ → _QuickShare_,
-  or use the menu bar → _Send Files…_ (select files first, then pick the
-  target device).
+- **Send files to Android.** Right‑click a file in Finder → _Share_ → _QuickShare_
+  (automatically launches QuickShare in the background if it isn't running), or
+  use the menu bar → _Send Files…_ (select files first, then pick the target
+  device).
 - **Send your clipboard to Android.** Menu bar → _Send Clipboard to ▸_ and pick a
   discovered device. URLs are advertised to Android as tappable links, other
   text as a text snippet.

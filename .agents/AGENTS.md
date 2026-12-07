@@ -5,8 +5,8 @@
 Full-stack agent for `QuickShare-Mac` covering:
 
 - `QuickShareKit/` — Nearby Share / Quick Share Wi-Fi LAN protocol, UKEY2/HKDF/AES-CBC/HMAC-SHA256 cryptography, Bonjour discovery/advertisement, and SwiftProtobuf models.
-- `QuickShare/` — macOS 27 menu bar host app (`AppDelegate`, `MenuBarPopoverView`, `PopoverViewModel`, `TransferProgress`, `Preferences`, `History`, `Favourites`, `NDNotificationCenterHackery`).
-- `ShareExtension/` — macOS Finder Share Extension (`ShareViewController`, `ShareExtensionView`, `QrCodeBackgroundView`).
+- `QuickShare/` — macOS 27 menu bar host app organized into `App/` (`main.swift`, `AppDelegate`), `Features/` (`MenuBarPopoverView`, `Preferences`, `TransferProgress`), `Stores/` (`PopoverViewModel`, `FavouritesStore`), `Services/` (`HistoryStore`), and `Resources/` (`Assets.xcassets`, `Info.plist`, `MainMenu.xib`, `QuickShare.entitlements`, `NDNotificationCenterHackery`).
+- `ShareExtension/` — macOS Finder Share Extension (`ShareViewController`, `ShareExtensionView`).
 - `Makefile`, `Package.swift`, `QuickShare.xcodeproj/`, `scripts/`, and `.github/workflows/build.yml`.
 
 ---

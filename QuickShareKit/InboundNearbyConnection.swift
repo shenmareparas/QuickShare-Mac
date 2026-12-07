@@ -29,6 +29,7 @@ class InboundNearbyConnection: NearbyConnection{
 	/// for the whole transfer: files drop out of `transferredFiles` as they
 	/// finish, but the UI should still list them.
 	private var filePlan:[Sharing_Nearby_FileMetadata]=[]
+	private var lastProgressNotificationTime:CFAbsoluteTime=0
 	
 	private var textPayloadID:Int64=0
 	private var plainTextPayloadIDs:Set<Int64>=[]
@@ -446,6 +447,11 @@ class InboundNearbyConnection: NearbyConnection{
 	private func notifyProgress(currentFile:String?=nil){
 		let total=transferredFiles.values.reduce(Int64(0), {$0+$1.meta.size})
 		let transferred=transferredFiles.values.reduce(Int64(0), {$0+$1.bytesTransferred})
+		let now=CFAbsoluteTimeGetCurrent()
+		if transferred<total && (now-lastProgressNotificationTime)<0.05{
+			return
+		}
+		lastProgressNotificationTime=now
 		let completed=transferredFiles.values.filter({$0.bytesTransferred>=$0.meta.size}).count
 		// A file that is no longer in `transferredFiles` has finished and been
 		// closed, so its full size counts as moved.

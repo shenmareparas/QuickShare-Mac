@@ -243,21 +243,19 @@ struct PreferencesView: View {
 
 	var body: some View {
 		TabView {
-			generalTab
-				.tabItem {
-					Label(NSLocalizedString("Pref.General", value: "General", comment: ""), systemImage: "gearshape")
-				}
+			Tab(NSLocalizedString("Pref.General", value: "General", comment: ""), systemImage: "gearshape") {
+				generalTab
+			}
 
-			discoveryTab
-				.tabItem {
-					Label(NSLocalizedString("Pref.Network", value: "Discovery", comment: ""), systemImage: "antenna.radiowaves.left.and.right")
-				}
+			Tab(NSLocalizedString("Pref.Network", value: "Discovery", comment: ""), systemImage: "antenna.radiowaves.left.and.right") {
+				discoveryTab
+			}
 
-			storageTab
-				.tabItem {
-					Label(NSLocalizedString("Pref.ReceivedFiles", value: "Storage", comment: ""), systemImage: "folder")
-				}
+			Tab(NSLocalizedString("Pref.ReceivedFiles", value: "Storage", comment: ""), systemImage: "folder") {
+				storageTab
+			}
 		}
+		.tabViewStyle(.grouped)
 		.frame(width: 500, height: 420)
 	}
 

@@ -62,7 +62,7 @@ echo "==> Compiling Objective-C helper"
 mkdir -p "$BUILD"
 clang -c -fobjc-arc -mmacosx-version-min="$MIN_MACOS" -isysroot "$SDK" \
 	-target "$TARGET" \
-	"$ROOT/QuickShare/NDNotificationCenterHackery.m" \
+	"$ROOT/QuickShare/Resources/NDNotificationCenterHackery.m" \
 	-o "$BUILD/hackery.o"
 
 echo "==> Assembling bundle"
@@ -72,17 +72,18 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 echo "==> Compiling and linking QuickShare"
 xcrun swiftc \
 	-sdk "$SDK" -target "$TARGET" -swift-version 5 \
-	-import-objc-header "$ROOT/QuickShare/QuickShare-Bridging-Header.h" \
+	-import-objc-header "$ROOT/QuickShare/App/QuickShare-Bridging-Header.h" \
+	-I "$ROOT/QuickShare/Resources" \
 	-I "$KIT_DIR" -L "$KIT_DIR" \
 	-o "$APP/Contents/MacOS/QuickShare" \
-	"$ROOT/QuickShare/main.swift" \
-	"$ROOT/QuickShare/AppDelegate.swift" \
-	"$ROOT/QuickShare/PopoverViewModel.swift" \
-	"$ROOT/QuickShare/MenuBarPopoverView.swift" \
-	"$ROOT/QuickShare/Preferences.swift" \
-	"$ROOT/QuickShare/History.swift" \
-	"$ROOT/QuickShare/Favourites.swift" \
-	"$ROOT/QuickShare/TransferProgress.swift" \
+	"$ROOT/QuickShare/App/main.swift" \
+	"$ROOT/QuickShare/App/AppDelegate.swift" \
+	"$ROOT/QuickShare/Stores/PopoverViewModel.swift" \
+	"$ROOT/QuickShare/Features/MenuBar/MenuBarPopoverView.swift" \
+	"$ROOT/QuickShare/Features/Preferences/Preferences.swift" \
+	"$ROOT/QuickShare/Services/HistoryStore.swift" \
+	"$ROOT/QuickShare/Stores/FavouritesStore.swift" \
+	"$ROOT/QuickShare/Features/Transfers/TransferProgress.swift" \
 	"$BUILD/hackery.o" \
 	-lQuickShareKit
 
@@ -134,7 +135,7 @@ PLIST
 
 echo "==> Building app icon"
 ICONSET="$BUILD/AppIcon.iconset"
-ICON_SRC="$ROOT/QuickShare/Assets.xcassets/AppIcon.appiconset"
+ICON_SRC="$ROOT/QuickShare/Resources/Assets.xcassets/AppIcon.appiconset"
 rm -rf "$ICONSET"
 mkdir -p "$ICONSET"
 cp "$ICON_SRC/16.png"    "$ICONSET/icon_16x16.png"
@@ -150,10 +151,10 @@ cp "$ICON_SRC/1024.png"  "$ICONSET/icon_512x512@2x.png"
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" "$ICONSET"
 
 echo "==> Copying resources"
-cp "$ROOT/QuickShare/Assets.xcassets/MenuBarIcon.imageset/QuickShare.png"    "$APP/Contents/Resources/MenuBarIcon.png"
-cp "$ROOT/QuickShare/Assets.xcassets/MenuBarIcon.imageset/QuickShare@2x.png" "$APP/Contents/Resources/MenuBarIcon@2x.png"
+cp "$ROOT/QuickShare/Resources/Assets.xcassets/MenuBarIcon.imageset/QuickShare.png"    "$APP/Contents/Resources/MenuBarIcon.png"
+cp "$ROOT/QuickShare/Resources/Assets.xcassets/MenuBarIcon.imageset/QuickShare@2x.png" "$APP/Contents/Resources/MenuBarIcon@2x.png"
 
 echo "==> Signing (ad-hoc, with entitlements)"
-codesign --force --sign - --entitlements "$ROOT/QuickShare/QuickShare.entitlements" "$APP"
+codesign --force --sign - --entitlements "$ROOT/QuickShare/Resources/QuickShare.entitlements" "$APP"
 
 echo "==> Built $APP"
