@@ -2,13 +2,9 @@
 //
 // make-icons.swift
 //
-// Turns a rendered Quick Share logo (white glyph on a blue circle) into every
-// icon the app needs:
-//
-//   * AppIcon.appiconset — the logo, cropped to the circle and masked to it, at
-//     all ten sizes the asset catalog references.
-//   * MenuBarIcon.imageset — a monochrome *template* of just the arrows, which
-//     macOS tints to match the light/dark menu bar.
+// Turns a rendered Quick Share logo (white glyph on a blue circle) into the
+// monochrome MenuBarIcon.imageset template (the app icon itself lives in
+// QuickShare/Resources/AppIcon.icon as a Liquid Glass Icon Composer bundle).
 //
 // Run it through scripts/make-icons.sh, which does the SVG rasterisation first.
 //
@@ -147,12 +143,11 @@ func circleMasked(_ image: CGImage) -> CGImage {
 // MARK: - Arguments
 
 let args = CommandLine.arguments
-guard args.count >= 4 else {
-	fail("usage: make-icons.swift <rendered-logo.png> <AppIcon.appiconset> <MenuBarIcon.imageset>")
+guard args.count >= 3 else {
+	fail("usage: make-icons.swift <rendered-logo.png> <MenuBarIcon.imageset>")
 }
 let sourcePath = args[1]
-let appIconDir = args[2]
-let menuBarDir = args[3]
+let menuBarDir = args[2]
 
 // MARK: - Crop the logo out of the rendered page
 
@@ -187,30 +182,6 @@ let cropRect = CGRect(x: Double(minX + maxX) / 2 - side / 2,
 					  width: side, height: side)
 guard let cropped = source.cropping(to: cropRect) else { fail("cannot crop the logo") }
 let logo = circleMasked(cropped)
-
-// MARK: - App icon
-
-// Matches the filenames in AppIcon.appiconset/Contents.json: some sizes appear
-// twice (1x and 2x of different slots).
-let appIconFiles: [(name: String, size: Int)] = [
-	("16.png", 16),
-	("32.png", 32),
-	("32 1.png", 32),
-	("64.png", 64),
-	("128.png", 128),
-	("256.png", 256),
-	("256 1.png", 256),
-	("512.png", 512),
-	("512 1.png", 512),
-	("1024.png", 1024),
-]
-try? FileManager.default.createDirectory(atPath: appIconDir, withIntermediateDirectories: true)
-var appIconCache: [Int: CGImage] = [:]
-for file in appIconFiles {
-	let image = appIconCache[file.size] ?? resample(logo, to: file.size)
-	appIconCache[file.size] = image
-	writePNG(image, to: (appIconDir as NSString).appendingPathComponent(file.name))
-}
 
 // MARK: - Menu bar glyph
 

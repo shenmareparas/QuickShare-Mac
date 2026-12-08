@@ -38,6 +38,8 @@ release:
 	cp -R "build/DerivedData/Build/Products/Release/QuickShare.app" "$(APP)"
 	VERSION=$(VERSION) ./scripts/package-release.sh
 	gh release create "v$(VERSION)" \
+		--repo shenmareparas/QuickShare-Mac \
+		--target main \
 		--title "QuickShare $(VERSION)" \
 		--generate-notes \
 		"build/QuickShare-$(VERSION).dmg" \

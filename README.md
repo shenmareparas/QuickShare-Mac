@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="QuickShare/Resources/Assets.xcassets/AppIcon.appiconset/256.png" width="96" height="96" alt="QuickShare App Icon">
+  <img src="docs/AppIcon.png" width="96" height="96" alt="QuickShare App Icon">
 </p>
 
 <h1 align="center">QuickShare for macOS</h1>
@@ -97,7 +97,7 @@ make package
 # Build only the QuickShareKit protocol library via SwiftPM
 swift build
 
-# Regenerate app and menu bar icons from scripts/assets/Quickshare.svg
+# Regenerate menu bar template icons from scripts/assets/Quickshare.svg
 make icons
 
 # Clean build artifacts
@@ -149,12 +149,12 @@ QuickShare/                       macOS menu bar host app
   Features/                       MenuBarPopoverView, Preferences, TransferProgress, TransferProgressHUD
   Stores/                         PopoverViewModel, FavouritesStore
   Services/                       HistoryStore, TransferNotificationManager
-  Resources/                      Assets, Info.plist, MainMenu.xib, entitlements, NDNotificationCenterHackery
+  Resources/                      AppIcon.icon, Assets.xcassets, Info.plist, MainMenu.xib, entitlements, NDNotificationCenterHackery
 QuickShareKit/                    Nearby Share protocol, UKEY2/HKDF/AES-CBC/HMAC-SHA256 crypto, Bonjour, Protobuf
 ShareExtension/                   Finder Share Extension (ShareViewController, ShareExtensionView)
 NotificationExtension/            UNNotificationContentExtension for expanded transfer notifications
-scripts/                          CLT build, DMG/ZIP packaging, and SVG-to-iconset scripts
-docs/                             Protocol specification (PROTOCOL.md) and UI screenshot
+scripts/                          CLT build, DMG/ZIP packaging, and menu bar icon generation scripts
+docs/                             Protocol specification (PROTOCOL.md) and UI/icon assets
 ```
 
 ---

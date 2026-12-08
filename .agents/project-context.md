@@ -24,11 +24,12 @@ QuickShare-Mac is a sandboxed macOS menu bar application (`LSUIElement = true`, 
   - `Services/HistoryStore.swift` — `HistoryStore` persisting the last 10 transfers (`HistoryItem`, `HistoryKind`) in `UserDefaults` as JSON.
   - `Stores/FavouritesStore.swift` — `FavouritesStore` persisting trusted device names in `UserDefaults` for silent auto-accept.
   - `Resources/NDNotificationCenterHackery.h/.m` & `App/QuickShare-Bridging-Header.h` — Objective-C helper configuring AirDrop-style notification behavior (`hasDefaultAction = false`, `shouldDisplayActionsInline = true` when supported) via `respondsToSelector:` guards.
+  - `Resources/AppIcon.icon` — macOS 27 Liquid Glass Icon Composer bundle (`icon.json` + `Assets/QuickShareArrows.svg`), compiled via `actool` into `Assets.car` and fallback `AppIcon.icns`.
   - `Resources/QuickShare.entitlements` & `Resources/Info.plist` — Sandbox, Downloads/user-selected file access, network client/server, and `_FC9F5ED42C8A._tcp` Bonjour declaration.
 - `ShareExtension/` — macOS Finder Share Extension (`com.apple.share-services`), built via `QuickShare.xcodeproj` (`make xcode`).
   - `ShareViewController.swift` (`preferredContentSize` `400 x 340`, launches `QuickShare.app` in background if not running), `ShareExtensionView.swift` (SwiftUI + Liquid Glass device list, inline QR code toggle, and transfer progress/retry states), `Info.plist`, `ShareExtension.entitlements`.
 - `NotificationExtension/` — `UNNotificationContentExtension` (`NotificationViewController.swift`, `Info.plist`, `NotificationExtension.entitlements`) built via `QuickShare.xcodeproj` (`make xcode`) for expanded transfer notifications.
-- `scripts/` — No-Xcode build (`build-app-without-xcode.sh`), release packaging (`package-release.sh`), and SVG-to-iconset generation (`make-icons.sh`, `make-icons.swift`, `assets/Quickshare.svg`).
+- `scripts/` — No-Xcode build (`build-app-without-xcode.sh`), release packaging (`package-release.sh`), and menu bar template icon generation (`make-icons.sh`, `make-icons.swift`, `assets/Quickshare.svg`).
 - `Makefile` — Build and local release entry points (`make`, `make run`, `make package`, `make release`, `make icons`, `make xcode`, `make clean`).
 - `docs/PROTOCOL.md` — Reverse-engineered specification of the Nearby Share Wi-Fi LAN protocol.
 
@@ -36,7 +37,7 @@ QuickShare-Mac is a sandboxed macOS menu bar application (`LSUIElement = true`, 
 
 1. **Dual Build Paths (Xcode Default vs CLT):**
    - `make` defaults to `make xcode` (`xcodebuild -project QuickShare.xcodeproj -scheme QuickShare -configuration Release build`), building the full universal app including `ShareExtension` and `.xib` resources.
-   - `make app` (`scripts/build-app-without-xcode.sh`) builds `QuickShareKit` with `swift build` and compiles `QuickShare/*.swift` + `NDNotificationCenterHackery.m` directly with `xcrun swiftc` and `clang`. This produces an **arm64-only** `build/QuickShare.app` without `ShareExtension`.
+   - `make app` (`scripts/build-app-without-xcode.sh`) builds `QuickShareKit` with `swift build`, compiles `QuickShare/*.swift` + `NDNotificationCenterHackery.m` directly with `xcrun swiftc` and `clang`, and compiles `AppIcon.icon` with `xcrun actool`. This produces an **arm64-only** `build/QuickShare.app` without `ShareExtension`.
    - **Share Extension persistence:** macOS discovers `ShareExtension.appex` via LaunchServices even when `QuickShare.app` is not running, provided the Xcode-built `QuickShare.app` lives in a permanent location (such as `/Applications/QuickShare.app`), has been launched once, and is enabled under System Settings -> General -> Login Items & Extensions -> Sharing. Running `make app` / `make run` afterwards builds `build/QuickShare.app` without `ShareExtension`.
    - **Important Swift constraint:** Code in `QuickShare/` must compile with Command Line Tools `swiftc` alone — avoid Swift macros (such as `@State` or `@Observable`) that require the full Xcode toolchain (see `FavouritesStore.draftName` comment in `QuickShare/Favourites.swift`).
 2. **Dependencies (`Package.swift` / `Package.resolved`):**

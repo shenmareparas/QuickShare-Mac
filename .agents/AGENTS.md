@@ -5,7 +5,7 @@
 Full-stack agent for `QuickShare-Mac` covering:
 
 - `QuickShareKit/` — Nearby Share / Quick Share Wi-Fi LAN protocol, UKEY2/HKDF/AES-CBC/HMAC-SHA256 cryptography, Bonjour discovery/advertisement, and SwiftProtobuf models.
-- `QuickShare/` — macOS 27 menu bar host app organized into `App/` (`main.swift`, `AppDelegate`), `Features/` (`MenuBarPopoverView`, `Preferences`, `TransferProgress`, `TransferProgressHUD`), `Stores/` (`PopoverViewModel`, `FavouritesStore`), `Services/` (`HistoryStore`, `TransferNotificationManager`), and `Resources/` (`Assets.xcassets`, `Info.plist`, `MainMenu.xib`, `QuickShare.entitlements`, `NDNotificationCenterHackery`).
+- `QuickShare/` — macOS 27 menu bar host app organized into `App/` (`main.swift`, `AppDelegate`), `Features/` (`MenuBarPopoverView`, `Preferences`, `TransferProgress`, `TransferProgressHUD`), `Stores/` (`PopoverViewModel`, `FavouritesStore`), `Services/` (`HistoryStore`, `TransferNotificationManager`), and `Resources/` (`AppIcon.icon`, `Assets.xcassets`, `Info.plist`, `MainMenu.xib`, `QuickShare.entitlements`, `NDNotificationCenterHackery`).
 - `ShareExtension/` — macOS Finder Share Extension (`ShareViewController`, `ShareExtensionView`).
 - `NotificationExtension/` — macOS Notification Content Extension (`NotificationViewController`).
 - `Makefile`, `Package.swift`, `QuickShare.xcodeproj/`, and `scripts/` (`make release` for local GitHub releases via `gh`).
@@ -40,7 +40,7 @@ Full-stack agent for `QuickShare-Mac` covering:
 - **Default Target:** `make` defaults to `make xcode` (`all: xcode` in `Makefile`), building all targets including `ShareExtension.appex`. `make app` remains available for CLT-only builds.
 
 - **Minimum Target:** `macOS 27.0` across `Package.swift`, `scripts/build-app-without-xcode.sh`, and `QuickShare.xcodeproj/project.pbxproj`.
-- **Dual-Target Sync:** When adding or renaming `.swift` files in `QuickShare/`, update both `scripts/build-app-without-xcode.sh` and `QuickShare.xcodeproj/project.pbxproj` (ensuring unique `PBXBuildFile` IDs).
+- **Dual-Target Sync:** When adding or renaming `.swift` files or resources in `QuickShare/`, update both `scripts/build-app-without-xcode.sh` and `QuickShare.xcodeproj/project.pbxproj` (ensuring unique `PBXBuildFile` IDs). `AppIcon.icon` is compiled with `actool` in both build paths.
 - **Packaging:** Use `ditto -c -k --keepParent` for `.zip` archives so bundle symlinks and permissions stay intact.
 - **Share Extension Registration:** `ShareExtension.appex` is only built by `make xcode` (not `make app` / `make run`). For macOS to keep the Share Extension visible when `QuickShare.app` is not running or across restarts, install the Xcode-built `QuickShare.app` in a permanent location (e.g., `/Applications/QuickShare.app`), launch it once so LaunchServices registers `ShareExtension.appex`, and enable it in System Settings -> General -> Login Items & Extensions -> Sharing.
 

@@ -136,21 +136,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 echo "==> Building app icon"
-ICONSET="$BUILD/AppIcon.iconset"
-ICON_SRC="$ROOT/QuickShare/Resources/Assets.xcassets/AppIcon.appiconset"
-rm -rf "$ICONSET"
-mkdir -p "$ICONSET"
-cp "$ICON_SRC/16.png"    "$ICONSET/icon_16x16.png"
-cp "$ICON_SRC/32.png"    "$ICONSET/icon_16x16@2x.png"
-cp "$ICON_SRC/32 1.png"  "$ICONSET/icon_32x32.png"
-cp "$ICON_SRC/64.png"    "$ICONSET/icon_32x32@2x.png"
-cp "$ICON_SRC/128.png"   "$ICONSET/icon_128x128.png"
-cp "$ICON_SRC/256.png"   "$ICONSET/icon_128x128@2x.png"
-cp "$ICON_SRC/256 1.png" "$ICONSET/icon_256x256.png"
-cp "$ICON_SRC/512.png"   "$ICONSET/icon_256x256@2x.png"
-cp "$ICON_SRC/512 1.png" "$ICONSET/icon_512x512.png"
-cp "$ICON_SRC/1024.png"  "$ICONSET/icon_512x512@2x.png"
-iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" "$ICONSET"
+xcrun actool "$ROOT/QuickShare/Resources/AppIcon.icon" \
+	--compile "$APP/Contents/Resources" \
+	--output-partial-info-plist "$BUILD/AppIcon-partial.plist" \
+	--app-icon AppIcon \
+	--platform macosx \
+	--minimum-deployment-target "${MIN_MACOS}" >/dev/null
 
 echo "==> Copying resources"
 cp "$ROOT/QuickShare/Resources/Assets.xcassets/MenuBarIcon.imageset/QuickShare.png"    "$APP/Contents/Resources/MenuBarIcon.png"

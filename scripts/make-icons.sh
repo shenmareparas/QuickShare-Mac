@@ -31,10 +31,9 @@ if [ ! -f "$RENDERED" ]; then
 	exit 1
 fi
 
-echo "==> Generating icons"
+echo "==> Generating menu bar icons"
 swift "$ROOT/scripts/make-icons.swift" \
 	"$RENDERED" \
-	"$ROOT/QuickShare/Assets.xcassets/AppIcon.appiconset" \
-	"$ROOT/QuickShare/Assets.xcassets/MenuBarIcon.imageset"
+	"$ROOT/QuickShare/Resources/Assets.xcassets/MenuBarIcon.imageset"
 
 echo "==> Done"
