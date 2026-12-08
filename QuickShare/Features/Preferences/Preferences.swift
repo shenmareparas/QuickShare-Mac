@@ -271,7 +271,6 @@ struct PreferencesView: View {
 	@ObservedObject var settings=AppSettings.shared
 	@ObservedObject var favourites=FavouritesStore.shared
 	@State private var selectedTab: PreferencesTab = .general
-	@Namespace private var tabNamespace
 
 	var body: some View {
 		VStack(spacing: 0) {
@@ -294,50 +293,16 @@ struct PreferencesView: View {
 	}
 
 	private var tabBar: some View {
-		GlassEffectContainer(spacing: 4) {
-			HStack(spacing: 4) {
-				ForEach(PreferencesTab.allCases) { tab in
-					let isSelected = selectedTab == tab
-					Button {
-						withAnimation(.snappy(duration: 0.25)) {
-							selectedTab = tab
-						}
-					} label: {
-						Image(systemName: tab.systemImage)
-							.font(.system(size: 14, weight: isSelected ? .semibold : .medium))
-							.foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-							.frame(width: 52, height: 32)
-							.background {
-								if isSelected {
-									Capsule()
-										.fill(.primary.opacity(0.18))
-										.glassEffect(.regular, in: .capsule)
-										.matchedGeometryEffect(id: "activeTab", in: tabNamespace)
-								}
-							}
-							.contentShape(Capsule())
-					}
-					.buttonStyle(.plain)
-					.focusEffectDisabled()
-					.help(tab.title)
-					.accessibilityLabel(tab.title)
-				}
+		Picker("", selection: $selectedTab) {
+			ForEach(PreferencesTab.allCases) { tab in
+				Text(tab.title).tag(tab)
 			}
-			.padding(4)
-			.glassEffect(.regular, in: .capsule)
-			.gesture(
-				DragGesture(minimumDistance: 4)
-					.onChanged { value in
-						let tabs = PreferencesTab.allCases
-						let index = min(max(Int(value.location.x / 56), 0), tabs.count - 1)
-						if selectedTab != tabs[index] {
-							withAnimation(.snappy(duration: 0.25)) {
-								selectedTab = tabs[index]
-							}
-						}
-					}
-			)
 		}
+		.pickerStyle(.segmented)
+		.controlSize(.large)
+		.labelsHidden()
+		.fixedSize()
+		.focusEffectDisabled()
 	}
 
 	private var generalTab: some View {

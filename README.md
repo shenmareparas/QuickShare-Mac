@@ -49,7 +49,7 @@ Exchange files, clipboard text, and links with Android devices on your local Wi-
 - **Custom Destination Folder:** Choose any destination folder in **Preferences -> Storage** (persisted via security-scoped bookmarks, falling back to **Downloads** if unavailable).
 
 ### Sending
-- **Liquid Glass Menu Bar Popover:** Drag and drop files onto the popover, pick files, or send your current clipboard in one click to any discovered Android device.
+- **Liquid Glass Menu Bar Popover:** Switch between **Send** and **History** with a native segmented control, toggle **Visible** / **Hidden** status from the header, drag and drop files onto the popover, pick files, or send your current clipboard in one click to any discovered Android device.
 - **Finder Share Extension:** Right-click any file in Finder -> **Share -> QuickShare** (automatically launches QuickShare in the background if it is not already running).
 - **Live Per-File Progress & Cancellation:** Track multi-file transfers with per-file progress rows, smoothed Mbps rates, time remaining, and one-click cancellation from the menu bar, popover, or HUD.
 
@@ -123,7 +123,7 @@ Android devices only advertise over mDNS after receiving a Bluetooth LE beacon t
 
 **Android doesn't see my Mac:**
 1. **Same network:** Confirm both devices are on the same SSID and subnet (not a guest network or Wi-Fi vs. separate Ethernet VLAN).
-2. **Visibility enabled:** Check **Visible to everyone on this network** in the menu bar and **Visible to other devices** in Preferences.
+2. **Visibility enabled:** Check **Visible** in the menu bar popover header and **Visible to other devices** in Preferences.
 3. **Local Network permission:** Enable **QuickShare** under **System Settings -> Privacy & Security -> Local Network**. Without it, macOS silently blocks Bonjour traffic.
 4. **AP / Client isolation:** Public, hotel, or guest routers often block peer-to-peer mDNS traffic between clients.
 5. **VPNs & Firewalls:** Disable active VPNs or allow QuickShare in the macOS firewall.

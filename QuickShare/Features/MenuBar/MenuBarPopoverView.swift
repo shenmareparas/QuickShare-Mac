@@ -15,7 +15,6 @@ struct MenuBarPopoverView: View {
 	@ObservedObject var settings = AppSettings.shared
 	@ObservedObject var history = HistoryStore.shared
 	@ObservedObject var favourites = FavouritesStore.shared
-	@Namespace private var tabNamespace
 
 	var body: some View {
 		VStack(spacing: 0) {
@@ -70,50 +69,16 @@ struct MenuBarPopoverView: View {
 	}
 
 	private var popoverTabBar: some View {
-		GlassEffectContainer(spacing: 4) {
-			HStack(spacing: 4) {
-				ForEach(PopoverTab.allCases) { tab in
-					let isSelected = viewModel.selectedTab == tab
-					Button {
-						withAnimation(.snappy(duration: 0.25)) {
-							viewModel.selectedTab = tab
-						}
-					} label: {
-						Image(systemName: tab == .send ? "paperplane" : "clock.arrow.circlepath")
-							.font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-							.foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-							.frame(width: 52, height: 28)
-							.background {
-								if isSelected {
-									Capsule()
-										.fill(.primary.opacity(0.18))
-										.glassEffect(.regular, in: .capsule)
-										.matchedGeometryEffect(id: "popoverActiveTab", in: tabNamespace)
-								}
-							}
-							.contentShape(Capsule())
-					}
-					.buttonStyle(.plain)
-					.focusEffectDisabled()
-					.help(tab.rawValue)
-					.accessibilityLabel(tab.rawValue)
-				}
+		Picker("", selection: $viewModel.selectedTab) {
+			ForEach(PopoverTab.allCases) { tab in
+				Text(tab.rawValue).tag(tab)
 			}
-			.padding(4)
-			.glassEffect(.regular, in: .capsule)
-			.gesture(
-				DragGesture(minimumDistance: 4)
-					.onChanged { value in
-						let tabs = PopoverTab.allCases
-						let index = min(max(Int(value.location.x / 56), 0), tabs.count - 1)
-						if viewModel.selectedTab != tabs[index] {
-							withAnimation(.snappy(duration: 0.25)) {
-								viewModel.selectedTab = tabs[index]
-							}
-						}
-					}
-			)
 		}
+		.pickerStyle(.segmented)
+		.controlSize(.large)
+		.labelsHidden()
+		.padding(.horizontal, 12)
+		.focusEffectDisabled()
 	}
 
 	private var headerBar: some View {
@@ -129,30 +94,40 @@ struct MenuBarPopoverView: View {
 
 			Spacer()
 
-			Button {
-				settings.visible.toggle()
-			} label: {
-				Label(
-					settings.visible ? "Visible" : "Hidden",
-					systemImage: settings.visible ? "eye" : "eye.slash"
-				)
-				.font(.subheadline.weight(.medium))
-				.contentTransition(.symbolEffect(.replace))
-			}
-			.buttonStyle(.glass)
-			.controlSize(.regular)
-			.focusEffectDisabled()
-			.help(settings.visible ? "Visible to nearby devices" : "Hidden from nearby devices")
+			GlassEffectContainer(spacing: 8) {
+				HStack(spacing: 8) {
+					Button {
+						settings.visible.toggle()
+					} label: {
+						HStack(spacing: 5) {
+							Image(systemName: settings.visible ? "eye" : "eye.slash")
+								.foregroundStyle(settings.visible ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary))
+								.contentTransition(.symbolEffect(.replace))
+							Text(settings.visible ? "Visible" : "Hidden")
+								.foregroundStyle(settings.visible ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+						}
+						.font(.subheadline.weight(.medium))
+						.padding(.horizontal, 4)
+					}
+					.buttonStyle(.glass)
+					.buttonBorderShape(.capsule)
+					.controlSize(.regular)
+					.focusEffectDisabled()
+					.help(settings.visible ? "Visible to nearby devices" : "Hidden from nearby devices")
 
-			Button {
-				viewModel.onOpenPreferences?()
-			} label: {
-				Image(systemName: "gearshape")
+					Button {
+						viewModel.onOpenPreferences?()
+					} label: {
+						Image(systemName: "gearshape")
+							.font(.subheadline.weight(.medium))
+					}
+					.buttonStyle(.glass)
+					.buttonBorderShape(.circle)
+					.controlSize(.regular)
+					.focusEffectDisabled()
+					.help("Preferences")
+				}
 			}
-			.buttonStyle(.glass)
-			.controlSize(.regular)
-			.focusEffectDisabled()
-			.help("Preferences")
 		}
 		.padding(.horizontal, 14)
 		.padding(.vertical, 12)
