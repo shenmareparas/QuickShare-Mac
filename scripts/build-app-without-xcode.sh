@@ -33,8 +33,8 @@ ARCH="$(uname -m)"
 TARGET="${ARCH}-apple-macos${MIN_MACOS}"
 
 echo "==> Building protocol core (QuickShareKit)"
-(cd "$ROOT" && swift build)
-KIT="$(cd "$ROOT" && swift build --show-bin-path)"
+(cd "$ROOT" && swift build -c release)
+KIT="$(cd "$ROOT" && swift build -c release --show-bin-path)"
 
 # Stage the bits the app needs in a directory of our own. SwiftPM's build
 # directory also holds clang module maps for its C targets (SwiftProtobuf and
@@ -71,6 +71,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 echo "==> Compiling and linking QuickShare"
 xcrun swiftc \
+	-O \
 	-sdk "$SDK" -target "$TARGET" -swift-version 5 \
 	-import-objc-header "$ROOT/QuickShare/App/QuickShare-Bridging-Header.h" \
 	-I "$ROOT/QuickShare/Resources" \

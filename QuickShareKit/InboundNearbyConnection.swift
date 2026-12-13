@@ -19,6 +19,8 @@ import BigInt
 
 class InboundNearbyConnection: NearbyConnection{
 	
+	private static let progressUpdateInterval:CFAbsoluteTime=0.05
+
 	private var currentState:State = .initial
 	public var delegate:InboundNearbyConnectionDelegate?
 	private var cipherCommitment:Data?
@@ -30,6 +32,10 @@ class InboundNearbyConnection: NearbyConnection{
 	/// finish, but the UI should still list them.
 	private var filePlan:[Sharing_Nearby_FileMetadata]=[]
 	private var lastProgressNotificationTime:CFAbsoluteTime=0
+	private var totalBytesToReceive:Int64=0
+	private var totalBytesReceived:Int64=0
+	private var totalFilesCount:Int=0
+	private var completedFilesCount:Int=0
 	
 	private var textPayloadID:Int64=0
 	private var plainTextPayloadIDs:Set<Int64>=[]
@@ -113,18 +119,23 @@ class InboundNearbyConnection: NearbyConnection{
 		guard let fileInfo=transferredFiles[id] else { throw NearbyError.protocolError("File payload ID \(id) is not known") }
 		let currentOffset=fileInfo.bytesTransferred
 		guard frame.payloadChunk.offset==currentOffset else { throw NearbyError.protocolError("Invalid offset into file \(frame.payloadChunk.offset), expected \(currentOffset)") }
-		guard currentOffset+Int64(frame.payloadChunk.body.count)<=fileInfo.meta.size else { throw NearbyError.protocolError("Transferred file size exceeds previously specified value") }
-		if frame.payloadChunk.body.count>0{
-			fileInfo.fileHandle?.write(frame.payloadChunk.body)
-			transferredFiles[id]!.bytesTransferred+=Int64(frame.payloadChunk.body.count)
-			fileInfo.progress?.completedUnitCount=transferredFiles[id]!.bytesTransferred
-			notifyProgress(currentFile: fileInfo.meta.name)
+		let chunkLength=Int64(frame.payloadChunk.body.count)
+		guard currentOffset+chunkLength<=fileInfo.meta.size else { throw NearbyError.protocolError("Transferred file size exceeds previously specified value") }
+		if chunkLength>0{
+			try fileInfo.fileHandle?.write(contentsOf: frame.payloadChunk.body)
+			let newOffset=currentOffset+chunkLength
+			transferredFiles[id]!.bytesTransferred=newOffset
+			totalBytesReceived+=chunkLength
+			notifyProgress(currentFile: fileInfo.meta.name, activeProgress: fileInfo.progress, activeBytes: newOffset)
 		}else if (frame.payloadChunk.flags & 1)==1{
+			fileInfo.progress?.completedUnitCount=fileInfo.meta.size
 			try fileInfo.fileHandle?.close()
 			transferredFiles[id]!.fileHandle=nil
 			fileInfo.progress?.unpublish()
-			delegate?.connection(self, didReceiveFilesAt: fileInfo.destinationURL)
+			completedFilesCount+=1
 			transferredFiles.removeValue(forKey: id)
+			notifyProgress(currentFile: fileInfo.meta.name, force: true)
+			delegate?.connection(self, didReceiveFilesAt: fileInfo.destinationURL)
 			if transferredFiles.isEmpty{
 				try sendDisconnectionAndDisconnect()
 			}
@@ -157,16 +168,21 @@ class InboundNearbyConnection: NearbyConnection{
 			try sendDisconnectionAndDisconnect()
 			return true
 		}else if let fileInfo=transferredFiles[id]{
-			fileInfo.fileHandle?.write(payload)
-			transferredFiles[id]!.bytesTransferred+=Int64(payload.count)
+			try fileInfo.fileHandle?.write(contentsOf: payload)
+			let payloadSize=Int64(payload.count)
+			transferredFiles[id]!.bytesTransferred+=payloadSize
+			totalBytesReceived+=payloadSize
 			fileInfo.progress?.completedUnitCount=transferredFiles[id]!.bytesTransferred
-			notifyProgress(currentFile: fileInfo.meta.name)
 			try fileInfo.fileHandle?.close()
 			transferredFiles[id]!.fileHandle=nil
 			fileInfo.progress?.unpublish()
+			completedFilesCount+=1
 			transferredFiles.removeValue(forKey: id)
+			notifyProgress(currentFile: fileInfo.meta.name, force: true)
 			delegate?.connection(self, didReceiveFilesAt: fileInfo.destinationURL)
-			try sendDisconnectionAndDisconnect()
+			if transferredFiles.isEmpty{
+				try sendDisconnectionAndDisconnect()
+			}
 			return true
 		}
 		return false
@@ -360,6 +376,8 @@ class InboundNearbyConnection: NearbyConnection{
 										  destinationURL: dest)
 				transferredFiles[file.payloadID]=info
 				filePlan.append(file)
+				totalBytesToReceive+=file.size
+				totalFilesCount+=1
 			}
 			let metadata=TransferMetadata(files: transferredFiles.map({$0.value.meta}), id: id, pinCode: nil)
 			DispatchQueue.main.async {
@@ -394,7 +412,7 @@ class InboundNearbyConnection: NearbyConnection{
 	}
 	
 	func submitUserConsent(accepted:Bool){
-		DispatchQueue.global(qos: .utility).async {
+		NearbyConnection.dispatchQueue.async {
 			if accepted{
 				self.acceptTransfer()
 			}else{
@@ -437,7 +455,7 @@ class InboundNearbyConnection: NearbyConnection{
 			}
 			// Publish the zero point so the receiving side can show a 0% bar
 			// before the first chunk lands.
-			notifyProgress()
+			notifyProgress(force: true)
 			
 			var frame=Sharing_Nearby_Frame()
 			frame.version = .v1
@@ -467,15 +485,15 @@ class InboundNearbyConnection: NearbyConnection{
 	
 	/// Cumulative progress across every file in this transfer, plus each file
 	/// on its own so the receiving UI can list them.
-	private func notifyProgress(currentFile:String?=nil){
-		let total=transferredFiles.values.reduce(Int64(0), {$0+$1.meta.size})
-		let transferred=transferredFiles.values.reduce(Int64(0), {$0+$1.bytesTransferred})
+	private func notifyProgress(currentFile:String?=nil, activeProgress:Progress?=nil, activeBytes:Int64?=nil, force:Bool=false){
 		let now=CFAbsoluteTimeGetCurrent()
-		if transferred<total && (now-lastProgressNotificationTime)<0.05{
+		if !force && totalBytesReceived<totalBytesToReceive && (now-lastProgressNotificationTime)<Self.progressUpdateInterval{
 			return
 		}
 		lastProgressNotificationTime=now
-		let completed=transferredFiles.values.filter({$0.bytesTransferred>=$0.meta.size}).count
+		if let activeProgress=activeProgress, let activeBytes=activeBytes{
+			activeProgress.completedUnitCount=activeBytes
+		}
 		// A file that is no longer in `transferredFiles` has finished and been
 		// closed, so its full size counts as moved.
 		let files=filePlan.map{ meta in
@@ -484,11 +502,11 @@ class InboundNearbyConnection: NearbyConnection{
 			                              totalBytes: meta.size)
 		}
 		delegate?.connection(self, didProgressWith: TransferProgress(
-			transferredBytes: transferred,
-			totalBytes: total,
+			transferredBytes: totalBytesReceived,
+			totalBytes: totalBytesToReceive,
 			currentFileName: currentFile,
-			filesTransferred: completed,
-			filesTotal: transferredFiles.count,
+			filesTransferred: completedFilesCount,
+			filesTotal: totalFilesCount,
 			files: files))
 	}
 	

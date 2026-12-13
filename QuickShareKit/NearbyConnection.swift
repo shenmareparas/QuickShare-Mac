@@ -17,7 +17,14 @@ import BigInt
 
 class NearbyConnection{
 	internal static let SANE_FRAME_LENGTH=5*1024*1024
-	internal static let dispatchQueue=DispatchQueue(label: "app.quickshare.queue", qos: .utility) // FIFO (non-concurrent) queue to avoid those exciting concurrency bugs
+	internal static let dispatchQueue=DispatchQueue(label: "app.quickshare.queue", qos: .userInitiated) // FIFO (non-concurrent) queue to avoid concurrency bugs while running on performance cores
+	private static let receiveReadSize=2*1024*1024
+	private static let cachedGcmMetadata:Data={
+		var md=Securegcm_GcmMetadata()
+		md.type = .deviceToDeviceMessage
+		md.version=1
+		return (try? md.serializedData()) ?? Data()
+	}()
 	
 	internal let connection:NWConnection
 	internal var remoteDeviceInfo:RemoteDeviceInfo?
@@ -26,7 +33,9 @@ class NearbyConnection{
 	internal var transferredFiles:[Int64:InternalFileInfo]=[:]
 	public let id:String
 	internal var lastError:Error?
-	private var connectionClosed:Bool=false
+	internal private(set) var connectionClosed:Bool=false
+	private var receiveBuffer=Data()
+	private var receiveOffset:Int=0
 	
 	// UKEY2-related state
 	internal var publicKey:ECPublicKey?
@@ -70,6 +79,7 @@ class NearbyConnection{
 	func connectionReady(){}
 	
 	internal func handleConnectionClosure(){
+		connectionClosed=true
 		print("Connection closed")
 	}
 	
@@ -98,69 +108,82 @@ class NearbyConnection{
 	}
 	
 	private func receiveFrameAsync(){
-		connection.receive(minimumIncompleteLength: 4, maximumLength: 4) { content, contentContext, isComplete, error in
+		connection.receive(minimumIncompleteLength: 1, maximumLength: NearbyConnection.receiveReadSize) { content, contentContext, isComplete, error in
 			if self.connectionClosed{
 				return
 			}
-			if isComplete{
-				self.handleConnectionClosure()
-				return
-			}
-			if !(error==nil){
+			if let error=error{
 				self.lastError=error
 				self.protocolError()
 				return
 			}
-			guard let content=content else {
-				assertionFailure()
-				return
-			}
-			let frameLength:UInt32=UInt32(content[0]) << 24 | UInt32(content[1]) << 16 | UInt32(content[2]) << 8 | UInt32(content[3])
-			guard frameLength<NearbyConnection.SANE_FRAME_LENGTH else {
-				self.lastError=NearbyError.protocolError("Unexpected packet length")
-				self.protocolError()
-				return
-			}
-			self.receiveFrameAsync(length: frameLength)
-		}
-	}
-	
-	private func receiveFrameAsync(length:UInt32){
-		connection.receive(minimumIncompleteLength: Int(length), maximumLength: Int(length)) { content, contentContext, isComplete, error in
-			if self.connectionClosed{
-				return
+			if let content=content, !content.isEmpty{
+				self.receiveBuffer.append(content)
+				if !self.drainBufferedFrames(){
+					return
+				}
 			}
 			if isComplete{
 				self.handleConnectionClosure()
 				return
 			}
-			guard let content=content else {
-				self.protocolError()
-				return
-			}
-			self.processReceivedFrame(frameData: content)
 			self.receiveFrameAsync()
 		}
+	}
+	
+	private func drainBufferedFrames() -> Bool{
+		while !connectionClosed{
+			let available=receiveBuffer.count-receiveOffset
+			guard available>=4 else { break }
+			let b0=UInt32(receiveBuffer[receiveOffset])
+			let b1=UInt32(receiveBuffer[receiveOffset+1])
+			let b2=UInt32(receiveBuffer[receiveOffset+2])
+			let b3=UInt32(receiveBuffer[receiveOffset+3])
+			let frameLength=(b0 << 24) | (b1 << 16) | (b2 << 8) | b3
+			guard frameLength<NearbyConnection.SANE_FRAME_LENGTH else {
+				lastError=NearbyError.protocolError("Unexpected packet length")
+				protocolError()
+				return false
+			}
+			let totalFrameBytes=4+Int(frameLength)
+			guard available>=totalFrameBytes else { break }
+			let frameData=receiveBuffer.subdata(in: (receiveOffset+4)..<(receiveOffset+totalFrameBytes))
+			receiveOffset+=totalFrameBytes
+			processReceivedFrame(frameData: frameData)
+		}
+		if receiveOffset==receiveBuffer.count{
+			receiveBuffer.removeAll(keepingCapacity: true)
+			receiveOffset=0
+		}else if receiveOffset>=1024*1024{
+			receiveBuffer.removeSubrange(0..<receiveOffset)
+			receiveOffset=0
+		}
+		return !connectionClosed
 	}
 	
 	internal func sendFrameAsync(_ frame:Data, completion:(()->Void)?=nil){
 		if connectionClosed{
 			return
 		}
-		var lengthPrefixedData=Data(capacity: frame.count+4)
 		let length:Int=frame.count
-		lengthPrefixedData.append(contentsOf: [
+		let lengthHeader=Data([
 			UInt8(truncatingIfNeeded: length >> 24),
 			UInt8(truncatingIfNeeded: length >> 16),
 			UInt8(truncatingIfNeeded: length >> 8),
 			UInt8(truncatingIfNeeded: length)
 		])
-		lengthPrefixedData.append(frame)
-		connection.send(content: lengthPrefixedData, completion: .contentProcessed({ error in
-			if let completion=completion{
-				completion()
+		connection.batch {
+			if frame.isEmpty{
+				connection.send(content: lengthHeader, completion: .contentProcessed({ _ in
+					completion?()
+				}))
+			}else{
+				connection.send(content: lengthHeader, completion: .idempotent)
+				connection.send(content: frame, completion: .contentProcessed({ _ in
+					completion?()
+				}))
 			}
-		}))
+		}
 	}
 	
 	internal func encryptAndSendOfflineFrame(_ frame:Location_Nearby_Connections_OfflineFrame, completion:(()->Void)?=nil) throws{
@@ -169,34 +192,38 @@ class NearbyConnection{
 		d2dMsg.sequenceNumber=serverSeq
 		d2dMsg.message=try frame.serializedData()
 		
-		let serializedMsg=[UInt8](try d2dMsg.serializedData())
-		let iv=Data.randomData(length: 16)
-		var encryptedData=Data(count: serializedMsg.count+16)
+		let serializedMsg=try d2dMsg.serializedData()
+		let iv=Data.randomData(length: kCCBlockSizeAES128)
+		let outCapacity=serializedMsg.count+kCCBlockSizeAES128
+		guard let outPtr=malloc(outCapacity) else { fatalError("Out of memory") }
 		var encryptedLength:size_t=0
-		encryptedData.withUnsafeMutableBytes({
-			let status=CCCrypt(
-				CCOperation(kCCEncrypt),
-				CCAlgorithm(kCCAlgorithmAES128),
-				CCOptions(kCCOptionPKCS7Padding),
-				encryptKey, kCCKeySizeAES256,
-				[UInt8](iv),
-				serializedMsg, serializedMsg.count,
-				$0.baseAddress, $0.count,
-				&encryptedLength
-			)
-			guard status==kCCSuccess else { fatalError("CCCrypt error: \(status)") }
-		})
+		let status:CCCryptorStatus=serializedMsg.withUnsafeBytes { msgBytes in
+			iv.withUnsafeBytes { ivBytes in
+				CCCrypt(
+					CCOperation(kCCEncrypt),
+					CCAlgorithm(kCCAlgorithmAES128),
+					CCOptions(kCCOptionPKCS7Padding),
+					encryptKey, kCCKeySizeAES256,
+					ivBytes.baseAddress,
+					msgBytes.baseAddress, serializedMsg.count,
+					outPtr, outCapacity,
+					&encryptedLength
+				)
+			}
+		}
+		guard status==kCCSuccess else {
+			free(outPtr)
+			fatalError("CCCrypt error: \(status)")
+		}
+		let encryptedData=Data(bytesNoCopy: outPtr, count: encryptedLength, deallocator: .free)
 		
 		var hb=Securemessage_HeaderAndBody()
-		hb.body=encryptedData.prefix(encryptedLength)
+		hb.body=encryptedData
 		hb.header=Securemessage_Header()
 		hb.header.encryptionScheme = .aes256Cbc
 		hb.header.signatureScheme = .hmacSha256
 		hb.header.iv=iv
-		var md=Securegcm_GcmMetadata()
-		md.type = .deviceToDeviceMessage
-		md.version=1
-		hb.header.publicMetadata=try md.serializedData()
+		hb.header.publicMetadata=NearbyConnection.cachedGcmMetadata
 		
 		var smsg=Securemessage_SecureMessage()
 		smsg.headerAndBody=try hb.serializedData()
@@ -238,23 +265,31 @@ class NearbyConnection{
 		let hmac=Data(HMAC<SHA256>.authenticationCode(for: smsg.headerAndBody, using: recvHmacKey!))
 		guard hmac==smsg.signature else { throw NearbyError.protocolError("hmac!=signature") }
 		let headerAndBody=try Securemessage_HeaderAndBody(serializedData: smsg.headerAndBody)
-		var decryptedData=Data(count: headerAndBody.body.count)
+		guard headerAndBody.header.iv.count==kCCBlockSizeAES128 else { throw NearbyError.protocolError("Invalid IV length") }
+		guard !headerAndBody.body.isEmpty else { throw NearbyError.protocolError("Empty encrypted payload") }
 		
-		var decryptedLength:Int=0
-		decryptedData.withUnsafeMutableBytes({
-			let status=CCCrypt(
-				CCOperation(kCCDecrypt),
-				CCAlgorithm(kCCAlgorithmAES128),
-				CCOptions(kCCOptionPKCS7Padding),
-				decryptKey, kCCKeySizeAES256,
-				[UInt8](headerAndBody.header.iv),
-				[UInt8](headerAndBody.body), headerAndBody.body.count,
-				$0.baseAddress, $0.count,
-				&decryptedLength
-			)
-			guard status==kCCSuccess else { fatalError("CCCrypt error: \(status)") }
-		})
-		decryptedData=decryptedData.prefix(decryptedLength)
+		let outCapacity=headerAndBody.body.count
+		guard let outPtr=malloc(outCapacity) else { fatalError("Out of memory") }
+		var decryptedLength:size_t=0
+		let status:CCCryptorStatus=headerAndBody.body.withUnsafeBytes { bodyBytes in
+			headerAndBody.header.iv.withUnsafeBytes { ivBytes in
+				CCCrypt(
+					CCOperation(kCCDecrypt),
+					CCAlgorithm(kCCAlgorithmAES128),
+					CCOptions(kCCOptionPKCS7Padding),
+					decryptKey, kCCKeySizeAES256,
+					ivBytes.baseAddress,
+					bodyBytes.baseAddress, headerAndBody.body.count,
+					outPtr, outCapacity,
+					&decryptedLength
+				)
+			}
+		}
+		guard status==kCCSuccess else {
+			free(outPtr)
+			fatalError("CCCrypt error: \(status)")
+		}
+		let decryptedData=Data(bytesNoCopy: outPtr, count: decryptedLength, deallocator: .free)
 		let d2dMsg=try Securegcm_DeviceToDeviceMessage(serializedData: decryptedData)
 		guard d2dMsg.hasMessage, d2dMsg.hasSequenceNumber else { throw NearbyError.requiredFieldMissing("d2dMessage.message|sequenceNumber") }
 		clientSeq+=1

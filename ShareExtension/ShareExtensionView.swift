@@ -21,6 +21,7 @@ final class ShareExtensionViewModel: ObservableObject {
 	@Published var state: ShareExtensionState = .scanning
 	@Published var showQRCode: Bool = false
 	@Published var qrCodeImage: NSImage?
+	@Published var discoveryError: String?
 
 	var onSelectDevice: ((RemoteDeviceInfo) -> Void)?
 	var onCancel: (() -> Void)?
@@ -98,7 +99,11 @@ struct ShareExtensionView: View {
 				ContentUnavailableView {
 					Label("Scanning for Devices…", systemImage: "antenna.radiowaves.left.and.right")
 				} description: {
-					Text("Make sure Quick Share is visible on your nearby Android or Mac device.")
+					if let discoveryError = viewModel.discoveryError {
+						Text("Local network discovery unavailable (\(discoveryError)). Check System Settings > Privacy & Security > Local Network, or use QR Code.")
+					} else {
+						Text("Make sure Quick Share is open on your Android device (or tap QR Code to scan).")
+					}
 				} actions: {
 					ProgressView()
 						.controlSize(.small)

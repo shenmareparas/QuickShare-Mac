@@ -56,6 +56,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 			PopoverViewModel.shared.refreshDevices()
 			DevicePickerWindowController.shared.refreshDevices()
 		}
+		NearbyConnectionManager.shared.onDiscoveryStateChanged={ errorMessage in
+			PopoverViewModel.shared.discoveryError=errorMessage
+		}
+		NearbyConnectionManager.shared.onQrCodeDeviceFound={ device in
+			PopoverViewModel.shared.handleQrCodeDeviceFound(device)
+		}
 		NearbyConnectionManager.shared.onOutgoingTransferEvent={ [weak self] deviceID, event in
 			self?.handleOutgoingEvent(deviceID: deviceID, event: event)
 		}
@@ -267,6 +273,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 	func popoverDidClose(_ notification: Notification) {
 		TransferProgressHUDController.shared.setSuppressedByPopover(false)
 		stopTransferRefreshTimer()
+		PopoverViewModel.shared.closeQRCode()
 		NearbyConnectionManager.shared.stopDeviceDiscovery()
 	}
 

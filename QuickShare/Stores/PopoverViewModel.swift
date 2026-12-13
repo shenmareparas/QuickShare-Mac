@@ -9,6 +9,7 @@
 import Foundation
 import Combine
 import AppKit
+import CoreImage.CIFilterBuiltins
 import QuickShareKit
 
 enum PopoverTab: String, CaseIterable, Identifiable {
@@ -28,6 +29,9 @@ final class PopoverViewModel: ObservableObject {
 	@Published var isDropTargeted: Bool = false
 	@Published var selectedTab: PopoverTab = .send
 	@Published var statusBanner: String?
+	@Published var discoveryError: String?
+	@Published var showQRCode: Bool = false
+	@Published var qrCodeImage: NSImage?
 
 	var onAcceptTransfer: ((String) -> Void)?
 	var onDeclineTransfer: ((String) -> Void)?
@@ -41,6 +45,44 @@ final class PopoverViewModel: ObservableObject {
 
 	func refreshDevices() {
 		discoveredDevices = NearbyConnectionManager.shared.discoveredDevices
+	}
+
+	func toggleQRCode() {
+		if showQRCode {
+			closeQRCode()
+		} else {
+			let key = NearbyConnectionManager.shared.generateQrCodeKey()
+			qrCodeImage = renderQRCode("https://quickshare.google/qrcode?key=\(key)")
+			showQRCode = true
+		}
+	}
+
+	func closeQRCode() {
+		guard showQRCode || qrCodeImage != nil else { return }
+		showQRCode = false
+		qrCodeImage = nil
+		NearbyConnectionManager.shared.clearQrCodeKey()
+	}
+
+	func handleQrCodeDeviceFound(_ device: RemoteDeviceInfo) {
+		closeQRCode()
+		refreshDevices()
+		if !stagedFileURLs.isEmpty {
+			sendStagedFiles(to: device)
+		} else {
+			showBanner("Found \(device.name) via QR code")
+		}
+	}
+
+	private func renderQRCode(_ string: String) -> NSImage? {
+		let filter = CIFilter.qrCodeGenerator()
+		filter.message = Data(string.utf8)
+		filter.correctionLevel = "L"
+		guard let output = filter.outputImage else { return nil }
+		let scaled = output.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+		let context = CIContext()
+		guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else { return nil }
+		return NSImage(cgImage: cgImage, size: NSSize(width: 150, height: 150))
 	}
 
 	func stageFiles(_ urls: [URL]) {

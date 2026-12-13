@@ -34,6 +34,11 @@ let package = Package(
 				"ProtobufSource",
 				"GenerateProtobuf.sh",
 			]
+		),
+		.testTarget(
+			name: "QuickShareKitTests",
+			dependencies: ["QuickShareKit"],
+			path: "Tests/QuickShareKitTests"
 		)
 	]
 )

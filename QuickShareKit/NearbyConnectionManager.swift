@@ -147,6 +147,8 @@ struct EndpointInfo{
 					qrCodeData=data.subdata(in: offset..<offset+length)
 				}
 				offset=offset+length
+			}else{
+				break
 			}
 		}
 		self.qrCodeData=qrCodeData
@@ -279,6 +281,11 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 	public var mainAppDelegate:(any MainAppDelegate)?
 	/// Called on the main queue whenever the list of discovered devices changes.
 	public var onDevicesChanged:(()->Void)?
+	/// Called on the main queue when `NWBrowser` state changes (`nil` when ready,
+	/// or a diagnostic error string when waiting/failed).
+	public var onDiscoveryStateChanged:((_ errorMessage:String?)->Void)?
+	/// Called on the main queue when a remote device responds to our QR code.
+	public var onQrCodeDeviceFound:((RemoteDeviceInfo)->Void)?
 	/// Called on the main queue as outgoing transfers progress. The device id is
 	/// the same value that was passed to `startOutgoingTransfer` or `sendText`.
 	public var onOutgoingTransferEvent:((_ deviceID:String, _ event:OutgoingTransferEvent)->Void)?
@@ -316,10 +323,19 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 		}
 	}
 	
+	private static func makeTCPParameters() -> NWParameters{
+		let tcp=NWProtocolTCP.Options()
+		tcp.noDelay=true
+		let parameters=NWParameters(tls: .none, tcp: tcp)
+		parameters.serviceClass = .responsiveData
+		parameters.includePeerToPeer=false
+		return parameters
+	}
+
 	private func startTCPListener(){
 		let listener:NWListener
 		do{
-			listener=try NWListener(using: NWParameters(tls: .none))
+			listener=try NWListener(using: NearbyConnectionManager.makeTCPParameters())
 		}catch{
 			isVisible=false
 			return
@@ -338,7 +354,7 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 			conn.delegate=self
 			conn.start()
 		}
-		listener.start(queue: .global(qos: .utility))
+		listener.start(queue: .main)
 	}
 	
 	/// Stops accepting new inbound connections and removes our Bonjour record,
@@ -445,14 +461,31 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 			foundServices.removeAll()
 			if browser==nil{
 				browser=NWBrowser(for: .bonjourWithTXTRecord(type: "_FC9F5ED42C8A._tcp.", domain: nil), using: .tcp)
-				browser?.browseResultsChangedHandler={newResults, changes in
+				browser?.stateUpdateHandler={ [weak self] state in
+					DispatchQueue.main.async {
+						switch state{
+						case .ready:
+							self?.onDiscoveryStateChanged?(nil)
+						case .waiting(let error):
+							self?.onDiscoveryStateChanged?(error.localizedDescription)
+						case .failed(let error):
+							self?.onDiscoveryStateChanged?(error.localizedDescription)
+						default:
+							break
+						}
+					}
+				}
+				browser?.browseResultsChangedHandler={ [weak self] _, changes in
+					guard let self=self else {return}
 					for change in changes{
 						switch change{
 						case let .added(res):
 							self.maybeAddFoundDevice(service: res)
+						case let .changed(old: _, new: res, flags: _):
+							self.maybeAddFoundDevice(service: res)
 						case let .removed(res):
 							self.maybeRemoveFoundDevice(service: res)
-						default:
+						@unknown default:
 							break
 						}
 					}
@@ -497,7 +530,7 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 		guard nameData.count>=10 else {return nil}
 		let pcp=nameData[0]
 		guard pcp==0x23 else {return nil}
-		let endpointID=String(data: nameData.subdata(in: 1..<5), encoding: .ascii)!
+		guard let endpointID=String(data: nameData.subdata(in: 1..<5), encoding: .ascii) else {return nil}
 		let serviceIDHash=nameData.subdata(in: 5..<8)
 		guard serviceIDHash==Data([0xFC, 0x9F, 0x5E]) else {return nil}
 		return endpointID
@@ -522,22 +555,32 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 			deviceInfo=addFoundDevice(foundService: &foundService, endpointInfo: endpointInfo, endpointID: endpointID)
 		}
 		
-		if let qrData=endpointInfo.qrCodeData, let _=qrCodeAdvertisingToken{
-			if qrData==qrCodeAdvertisingToken!{
+		if let qrData=endpointInfo.qrCodeData, let token=qrCodeAdvertisingToken{
+			if qrData==token{
 				if let deviceInfo=deviceInfo{
+					qrCodeAdvertisingToken=nil
+					qrCodeNameEncryptionKey=nil
 					for delegate in shareExtensionDelegates{
 						delegate.startTransferWithQrCode(device: deviceInfo)
 					}
+					DispatchQueue.main.async {
+						self.onQrCodeDeviceFound?(deviceInfo)
+					}
 				}
-			}else if qrData.count>28{
+			}else if qrData.count>28, let nameKey=qrCodeNameEncryptionKey{
 				do{
 					let box=try AES.GCM.SealedBox(combined: qrData)
-					let decryptedName=try AES.GCM.open(box, using: qrCodeNameEncryptionKey!, authenticating: qrCodeAdvertisingToken!)
+					let decryptedName=try AES.GCM.open(box, using: nameKey, authenticating: token)
 					guard let name=String.init(data: decryptedName, encoding: .utf8) else {return}
 					endpointInfo.name=name
 					let deviceInfo=addFoundDevice(foundService: &foundService, endpointInfo: endpointInfo, endpointID: endpointID)
+					qrCodeAdvertisingToken=nil
+					qrCodeNameEncryptionKey=nil
 					for delegate in shareExtensionDelegates{
 						delegate.startTransferWithQrCode(device: deviceInfo)
+					}
+					DispatchQueue.main.async {
+						self.onQrCodeDeviceFound?(deviceInfo)
 					}
 				}catch{
 				}
@@ -600,10 +643,9 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 	/// device is no longer discoverable.
 	@discardableResult
 	public func startOutgoingTransfer(deviceID:String, delegate:ShareExtensionDelegate?, urls:[URL]) -> Bool{
+		guard outgoingTransfers[deviceID]==nil else {return false}
 		guard let info=foundServices[deviceID] else {return false}
-		let tcp=NWProtocolTCP.Options.init()
-		tcp.noDelay=true
-		let nwconn=NWConnection(to: info.service.endpoint, using: NWParameters(tls: .none, tcp: tcp))
+		let nwconn=NWConnection(to: info.service.endpoint, using: NearbyConnectionManager.makeTCPParameters())
 		let conn=OutboundNearbyConnection(connection: nwconn, id: deviceID, urlsToSend: urls)
 		conn.delegate=self
 		conn.qrCodePrivateKey=qrCodePrivateKey
@@ -620,9 +662,7 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 		guard let info=foundServices[deviceID] else{
 			return false
 		}
-		let tcp=NWProtocolTCP.Options.init()
-		tcp.noDelay=true
-		let nwconn=NWConnection(to: info.service.endpoint, using: NWParameters(tls: .none, tcp: tcp))
+		let nwconn=NWConnection(to: info.service.endpoint, using: NearbyConnectionManager.makeTCPParameters())
 		let conn=OutboundNearbyConnection(connection: nwconn, id: deviceID, content: .text(text, isURL: isURL))
 		conn.delegate=self
 		conn.qrCodePrivateKey=qrCodePrivateKey

@@ -27,6 +27,10 @@ enum OutgoingContent{
 }
 
 class OutboundNearbyConnection:NearbyConnection{
+	private static let chunkSize=512*1024
+	private static let maxInFlightChunks=8
+	private static let progressUpdateInterval:CFAbsoluteTime=0.05
+
 	private var currentState:State = .initial
 	private let content:OutgoingContent
 	private var ukeyClientFinishMsgData:Data?
@@ -44,6 +48,10 @@ class OutboundNearbyConnection:NearbyConnection{
 	private var filePlan:[Sharing_Nearby_FileMetadata]=[]
 	private var cancelled:Bool=false
 	private var textPayloadID:Int64=0
+	private var inFlightChunks:Int=0
+	private var finishedEnqueueingFiles:Bool=false
+	private var transferFinished:Bool=false
+	private var lastProgressNotificationTime:CFAbsoluteTime=0
 	
 	public var qrCodePrivateKey:ECPrivateKey?
 	
@@ -81,15 +89,18 @@ class OutboundNearbyConnection:NearbyConnection{
 	}
 	
 	public func cancel(){
-		cancelled=true
-		if encryptionDone{
-			var cancel=Sharing_Nearby_Frame()
-			cancel.version = .v1
-			cancel.v1=Sharing_Nearby_V1Frame()
-			cancel.v1.type = .cancel
-			try? sendTransferSetupFrame(cancel)
+		NearbyConnection.dispatchQueue.async {
+			guard !self.cancelled && !self.connectionClosed else { return }
+			self.cancelled=true
+			if self.encryptionDone{
+				var cancel=Sharing_Nearby_Frame()
+				cancel.version = .v1
+				cancel.v1=Sharing_Nearby_V1Frame()
+				cancel.v1.type = .cancel
+				try? self.sendTransferSetupFrame(cancel)
+			}
+			try? self.sendDisconnectionAndDisconnect()
 		}
-		try? sendDisconnectionAndDisconnect()
 	}
 	
 	override func connectionReady() {
@@ -333,7 +344,9 @@ class OutboundNearbyConnection:NearbyConnection{
 					meta.type = .unknown
 				}
 				meta.payloadID=Int64.random(in: Int64.min...Int64.max)
-				queue.append(OutgoingFileTransfer(url: url, payloadID: meta.payloadID, handle: try FileHandle(forReadingFrom: url), totalBytes: meta.size, currentOffset: 0))
+				let handle=try FileHandle(forReadingFrom: url)
+				_ = fcntl(handle.fileDescriptor, F_RDAHEAD, 1)
+				queue.append(OutgoingFileTransfer(url: url, payloadID: meta.payloadID, handle: handle, totalBytes: meta.size, currentOffset: 0))
 				introduction.v1.introduction.fileMetadata.append(meta)
 				filePlan.append(meta)
 				totalBytesToSend+=meta.size
@@ -357,7 +370,7 @@ class OutboundNearbyConnection:NearbyConnection{
 			if case .text = content{
 				try sendText()
 			}else{
-				try sendNextFileChunk()
+				try pumpFileQueue()
 			}
 		case .reject, .unknown:
 			delegate?.outboundConnection(connection: self, failedWithError: NearbyError.canceled(reason: .userRejected))
@@ -398,60 +411,68 @@ class OutboundNearbyConnection:NearbyConnection{
 		}
 	}
 	
-	private func sendNextFileChunk() throws{
-		if cancelled{
-			return
-		}
-		if currentTransfer==nil || currentTransfer?.currentOffset==currentTransfer?.totalBytes{
-			if currentTransfer != nil && currentTransfer?.handle != nil{
-				try currentTransfer?.handle?.close()
-			}
-			if currentTransfer != nil{
+	private func advanceToNextFileIfNeeded() throws -> Bool{
+		while currentTransfer==nil || currentTransfer!.currentOffset>=currentTransfer!.totalBytes{
+			if let finished=currentTransfer{
+				try finished.handle?.close()
 				filesCompleted+=1
+				currentTransfer=nil
 			}
 			if queue.isEmpty{
-				#if DEBUG
-				print("Disconnecting because all files have been transferred")
-				#endif
-				try sendDisconnectionAndDisconnect()
-				delegate?.outboundConnectionTransferFinished(connection: self)
-				return
+				finishedEnqueueingFiles=true
+				return false
 			}
 			currentTransfer=queue.removeFirst()
+			if currentTransfer!.totalBytes==0{
+				try sendEOF(for: currentTransfer!)
+			}
 		}
-		
-		guard let fileBuffer=try currentTransfer!.handle!.read(upToCount: 512*1024) else{
-			throw NearbyError.inputOutput
-		}
-		
-		var transfer=Location_Nearby_Connections_PayloadTransferFrame()
-		transfer.packetType = .data
-		transfer.payloadChunk.offset=currentTransfer!.currentOffset
-		transfer.payloadChunk.flags=0
-		transfer.payloadChunk.body=fileBuffer
-		transfer.payloadHeader.id=currentTransfer!.payloadID
-		transfer.payloadHeader.type = .file
-		transfer.payloadHeader.totalSize=Int64(currentTransfer!.totalBytes)
-		transfer.payloadHeader.isSensitive=false
-		currentTransfer!.currentOffset+=Int64(fileBuffer.count)
-		
+		return true
+	}
+
+	private func sendEOF(for transfer:OutgoingFileTransfer) throws{
+		var eofTransfer=Location_Nearby_Connections_PayloadTransferFrame()
+		eofTransfer.packetType = .data
+		eofTransfer.payloadChunk.offset=transfer.currentOffset
+		eofTransfer.payloadChunk.flags=1 // .lastChunk
+		eofTransfer.payloadHeader.id=transfer.payloadID
+		eofTransfer.payloadHeader.type = .file
+		eofTransfer.payloadHeader.totalSize=transfer.totalBytes
+		eofTransfer.payloadHeader.isSensitive=false
+
 		var wrapper=Location_Nearby_Connections_OfflineFrame()
 		wrapper.version = .v1
 		wrapper.v1=Location_Nearby_Connections_V1Frame()
 		wrapper.v1.type = .payloadTransfer
-		wrapper.v1.payloadTransfer=transfer
+		wrapper.v1.payloadTransfer=eofTransfer
+		inFlightChunks+=1
 		try encryptAndSendOfflineFrame(wrapper, completion: {
-			do{
-				try self.sendNextFileChunk()
-			}catch{
-				self.lastError=error
-				self.protocolError()
-			}
+			self.onFrameSent()
 		})
 		#if DEBUG
-		print("sent file chunk, current transfer: \(String(describing: currentTransfer))")
+		print("sent EOF, current transfer: \(transfer)")
 		#endif
-		totalBytesSent+=Int64(fileBuffer.count)
+	}
+
+	private func onFrameSent(){
+		if cancelled || connectionClosed || transferFinished{
+			return
+		}
+		inFlightChunks=max(0, inFlightChunks-1)
+		do{
+			try pumpFileQueue()
+		}catch{
+			lastError=error
+			protocolError()
+		}
+	}
+
+	private func notifyProgressIfNeeded(force:Bool){
+		let now=CFAbsoluteTimeGetCurrent()
+		if !force && (now-lastProgressNotificationTime)<Self.progressUpdateInterval{
+			return
+		}
+		lastProgressNotificationTime=now
 		delegate?.outboundConnection(connection: self, progress: TransferProgress(
 			transferredBytes: totalBytesSent,
 			totalBytes: totalBytesToSend,
@@ -459,27 +480,71 @@ class OutboundNearbyConnection:NearbyConnection{
 			filesTransferred: filesCompleted,
 			filesTotal: totalFiles,
 			files: fileProgress()))
-		
-		if currentTransfer!.currentOffset==currentTransfer!.totalBytes{
-			// Signal end of file (yes, all this for one bit)
-			var transfer=Location_Nearby_Connections_PayloadTransferFrame()
-			transfer.packetType = .data
-			transfer.payloadChunk.offset=currentTransfer!.currentOffset
-			transfer.payloadChunk.flags=1 // <- this one here
-			transfer.payloadHeader.id=currentTransfer!.payloadID
-			transfer.payloadHeader.type = .file
-			transfer.payloadHeader.totalSize=Int64(currentTransfer!.totalBytes)
-			transfer.payloadHeader.isSensitive=false
-			
-			var wrapper=Location_Nearby_Connections_OfflineFrame()
-			wrapper.version = .v1
-			wrapper.v1=Location_Nearby_Connections_V1Frame()
-			wrapper.v1.type = .payloadTransfer
-			wrapper.v1.payloadTransfer=transfer
-			try encryptAndSendOfflineFrame(wrapper)
+	}
+
+	private func pumpFileQueue() throws{
+		if cancelled || connectionClosed || transferFinished{
+			return
+		}
+		var batchError:Error?
+		connection.batch {
+			do{
+				while inFlightChunks<Self.maxInFlightChunks && !cancelled && !connectionClosed && !finishedEnqueueingFiles{
+					guard try advanceToNextFileIfNeeded() else { break }
+					guard let transfer=currentTransfer, let handle=transfer.handle else { break }
+					guard let fileBuffer=try handle.read(upToCount: Self.chunkSize), !fileBuffer.isEmpty else{
+						throw NearbyError.inputOutput
+					}
+
+					var payloadFrame=Location_Nearby_Connections_PayloadTransferFrame()
+					payloadFrame.packetType = .data
+					payloadFrame.payloadChunk.offset=transfer.currentOffset
+					payloadFrame.payloadChunk.flags=0
+					payloadFrame.payloadChunk.body=fileBuffer
+					payloadFrame.payloadHeader.id=transfer.payloadID
+					payloadFrame.payloadHeader.type = .file
+					payloadFrame.payloadHeader.totalSize=transfer.totalBytes
+					payloadFrame.payloadHeader.isSensitive=false
+
+					let newOffset=transfer.currentOffset+Int64(fileBuffer.count)
+					currentTransfer!.currentOffset=newOffset
+					totalBytesSent+=Int64(fileBuffer.count)
+
+					var wrapper=Location_Nearby_Connections_OfflineFrame()
+					wrapper.version = .v1
+					wrapper.v1=Location_Nearby_Connections_V1Frame()
+					wrapper.v1.type = .payloadTransfer
+					wrapper.v1.payloadTransfer=payloadFrame
+
+					inFlightChunks+=1
+					try encryptAndSendOfflineFrame(wrapper, completion: {
+						self.onFrameSent()
+					})
+
+					if newOffset==transfer.totalBytes{
+						try sendEOF(for: currentTransfer!)
+					}
+
+					notifyProgressIfNeeded(force: totalBytesSent==totalBytesToSend)
+				}
+				// Handle trailing 0-byte file or empty queue once all chunks are enqueued
+				if !finishedEnqueueingFiles{
+					_ = try advanceToNextFileIfNeeded()
+				}
+			}catch{
+				batchError=error
+			}
+		}
+		if let error=batchError{
+			throw error
+		}
+		if finishedEnqueueingFiles && inFlightChunks==0 && !cancelled && !transferFinished{
+			transferFinished=true
 			#if DEBUG
-			print("sent EOF, current transfer: \(String(describing: currentTransfer))")
+			print("Disconnecting because all files have been transferred")
 			#endif
+			try sendDisconnectionAndDisconnect()
+			delegate?.outboundConnectionTransferFinished(connection: self)
 		}
 	}
 	

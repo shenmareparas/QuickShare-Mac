@@ -57,12 +57,16 @@ class ShareViewController: NSViewController, ShareExtensionDelegate {
 		}
 		viewModel.onCancel = { [weak self] in
 			guard let self = self else { return }
+			NearbyConnectionManager.shared.removeShareExtensionDelegate(self)
+			NearbyConnectionManager.shared.clearQrCodeKey()
 			NearbyConnectionManager.shared.stopDeviceDiscovery()
 			let cancelError = NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError, userInfo: nil)
 			self.extensionContext?.cancelRequest(withError: cancelError)
 		}
 		viewModel.onDone = { [weak self] in
 			guard let self = self else { return }
+			NearbyConnectionManager.shared.removeShareExtensionDelegate(self)
+			NearbyConnectionManager.shared.clearQrCodeKey()
 			NearbyConnectionManager.shared.stopDeviceDiscovery()
 			self.extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
 		}
@@ -113,19 +117,23 @@ class ShareViewController: NSViewController, ShareExtensionDelegate {
 			viewModel.summaryTitle = "\(urls.count) items"
 		}
 
+		NearbyConnectionManager.shared.onDiscoveryStateChanged = { [weak self] errorMessage in
+			self?.viewModel.discoveryError = errorMessage
+		}
 		NearbyConnectionManager.shared.addShareExtensionDelegate(self)
 		NearbyConnectionManager.shared.startDeviceDiscovery()
 	}
 
 	private func startTransfer(to device: RemoteDeviceInfo) {
-		guard let deviceID = device.id else { return }
+		guard chosenDevice == nil, let deviceID = device.id else { return }
 		chosenDevice = device
 		viewModel.state = .transferring(device: device, progress: 0, status: "Connecting…")
 		NearbyConnectionManager.shared.startOutgoingTransfer(deviceID: deviceID, delegate: self, urls: urls)
 	}
 
 	private func generateQRCode() {
-		let qrData = "https://quickshare.google/qrcode"
+		let key = NearbyConnectionManager.shared.generateQrCodeKey()
+		let qrData = "https://quickshare.google/qrcode?key=\(key)"
 		let doc = try? QRCode.Document(utf8String: qrData, errorCorrection: .low)
 		if let cgImage = try? doc?.cgImage(CGSize(width: 340, height: 340)) {
 			viewModel.qrCodeImage = NSImage(cgImage: cgImage, size: NSSize(width: 170, height: 170))
@@ -150,6 +158,7 @@ class ShareViewController: NSViewController, ShareExtensionDelegate {
 
 	func startTransferWithQrCode(device: RemoteDeviceInfo) {
 		DispatchQueue.main.async {
+			guard self.chosenDevice == nil else { return }
 			self.viewModel.showQRCode = false
 			self.startTransfer(to: device)
 		}
@@ -164,6 +173,7 @@ class ShareViewController: NSViewController, ShareExtensionDelegate {
 
 	func connectionFailed(with error: Error) {
 		DispatchQueue.main.async {
+			self.chosenDevice = nil
 			self.viewModel.state = .failed(message: error.localizedDescription)
 		}
 	}

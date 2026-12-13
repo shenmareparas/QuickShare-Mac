@@ -219,24 +219,62 @@ struct MenuBarPopoverView: View {
 						.font(.caption.weight(.semibold))
 						.foregroundStyle(.secondary)
 					Spacer()
-					if !viewModel.discoveredDevices.isEmpty {
+					if !viewModel.discoveredDevices.isEmpty && !viewModel.showQRCode {
 						ProgressView()
 							.controlSize(.mini)
 					}
+					Button {
+						viewModel.toggleQRCode()
+					} label: {
+						Label(viewModel.showQRCode ? "Devices" : "QR Code", systemImage: viewModel.showQRCode ? "antenna.radiowaves.left.and.right" : "qrcode")
+							.font(.caption2.weight(.medium))
+					}
+					.buttonStyle(.glass)
+					.controlSize(.mini)
+					.focusEffectDisabled()
 				}
 
-				if viewModel.discoveredDevices.isEmpty {
+				if viewModel.showQRCode {
+					VStack(spacing: 8) {
+						if let qrImage = viewModel.qrCodeImage {
+							Image(nsImage: qrImage)
+								.interpolation(.none)
+								.resizable()
+								.scaledToFit()
+								.frame(width: 140, height: 140)
+								.padding(8)
+								.background(Color.white)
+								.clipShape(RoundedRectangle(cornerRadius: 10))
+						} else {
+							ProgressView()
+						}
+						Text("Scan with your Android camera to pair over Wi-Fi")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+							.multilineTextAlignment(.center)
+					}
+					.frame(maxWidth: .infinity)
+					.padding(.vertical, 8)
+				} else if viewModel.discoveredDevices.isEmpty {
 					VStack(spacing: 6) {
 						Image(systemName: "antenna.radiowaves.left.and.right")
 							.font(.title2)
 							.foregroundStyle(.secondary)
 						Text("Scanning for Devices")
 							.font(.subheadline.weight(.medium))
-						Text("Make sure Quick Share is open and visible on your nearby Android or Mac device.")
-							.font(.caption)
-							.foregroundStyle(.secondary)
-							.multilineTextAlignment(.center)
-							.fixedSize(horizontal: false, vertical: true)
+						if let discoveryError = viewModel.discoveryError {
+							Text("Local network discovery unavailable (\(discoveryError)). Check System Settings > Privacy & Security > Local Network, or use QR Code.")
+								.font(.caption)
+								.foregroundStyle(.orange)
+								.multilineTextAlignment(.center)
+								.fixedSize(horizontal: false, vertical: true)
+						} else {
+							Text("Open Quick Share on your Android device, or click QR Code to connect.")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+								.multilineTextAlignment(.center)
+								.fixedSize(horizontal: false, vertical: true)
+						}
 					}
 					.frame(maxWidth: .infinity)
 					.padding(.vertical, 18)

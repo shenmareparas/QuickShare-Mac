@@ -6,5 +6,7 @@
 	<array>
 		<string>_FC9F5ED42C8A._tcp</string>
 	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>QuickShare needs access to your local network to discover and transfer files with nearby devices.</string>
 </dict>
 </plist>

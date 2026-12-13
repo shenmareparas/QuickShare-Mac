@@ -49,7 +49,7 @@ Exchange files, clipboard text, and links with Android devices on your local Wi-
 - **Custom Destination Folder:** Choose any destination folder in **Preferences -> Storage** (persisted via security-scoped bookmarks, falling back to **Downloads** if unavailable).
 
 ### Sending
-- **Liquid Glass Menu Bar Popover:** Switch between **Send** and **History** with a native segmented control, toggle **Visible** / **Hidden** status from the header, drag and drop files onto the popover, pick files, or send your current clipboard in one click to any discovered Android device.
+- **Liquid Glass Menu Bar Popover:** Switch between **Send** and **History** with a native segmented control, toggle **Visible** / **Hidden** status from the header, drag and drop files onto the popover, pick files, pair via **QR Code**, or send your current clipboard in one click to any discovered Android device.
 - **Finder Share Extension:** Right-click any file in Finder -> **Share -> QuickShare** (automatically launches QuickShare in the background if it is not already running).
 - **Live Per-File Progress & Cancellation:** Track multi-file transfers with per-file progress rows, smoothed Mbps rates, time remaining, and one-click cancellation from the menu bar, popover, or HUD.
 
@@ -97,6 +97,9 @@ make package
 # Build only the QuickShareKit protocol library via SwiftPM
 swift build
 
+# Run QuickShareKit loopback transfer & framing tests
+swift test -c release --disable-sandbox
+
 # Regenerate menu bar template icons from scripts/assets/Quickshare.svg
 make icons
 
@@ -114,8 +117,7 @@ make clean
 
 Android devices only advertise over mDNS after receiving a Bluetooth LE beacon that third-party macOS apps cannot broadcast. Initiate discovery from the Android side:
 
-- **Samsung devices:** Scan the QR code displayed in QuickShare's share sheet / preferences.
-- **Other Android devices:** Open **Google Files -> Quick Share** or tap the **Quick Share** quick settings tile.
+- **Android / Samsung / Pixel devices:** Open **Quick Share -> Receive** (or **Google Files -> Quick Share**), or click **QR Code** in QuickShare's menu bar popover or Finder Share extension and scan it with your Android camera.
 
 ---
 
