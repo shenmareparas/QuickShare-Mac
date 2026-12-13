@@ -39,6 +39,7 @@ struct TransferFileRow{
 /// so the view stays free of rate maths.
 struct TransferDisplay{
 	let id:String
+	let direction:TransferDirection
 	/// "Sending to Pixel 8 Pro"
 	let heading:String
 	/// "IMG_1234.jpg", or "IMG_1234.jpg (2 of 5)". Used when there is no file
@@ -744,6 +745,7 @@ private struct ActiveTransfer{
 
 	func display()->TransferDisplay{
 		TransferDisplay(id: id,
+		                direction: direction,
 		                heading: String(format: direction.headline, deviceName),
 		                detail: detail,
 		                fraction: fraction,

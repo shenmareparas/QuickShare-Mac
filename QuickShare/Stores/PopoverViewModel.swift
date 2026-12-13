@@ -36,6 +36,8 @@ final class PopoverViewModel: ObservableObject {
 	var onAcceptTransfer: ((String) -> Void)?
 	var onDeclineTransfer: ((String) -> Void)?
 	var onCancelTransfer: ((String) -> Void)?
+	var onSendFiles: (([URL], RemoteDeviceInfo) -> Bool)?
+	var onSendClipboard: ((RemoteDeviceInfo) -> Bool)?
 	var onOpenPreferences: (() -> Void)?
 	var onQuit: (() -> Void)?
 
@@ -108,7 +110,9 @@ final class PopoverViewModel: ObservableObject {
 
 	func sendFiles(_ urls: [URL], to device: RemoteDeviceInfo) {
 		guard !urls.isEmpty, let deviceID = device.id else { return }
-		if NearbyConnectionManager.shared.startOutgoingTransfer(deviceID: deviceID, delegate: nil, urls: urls) {
+		let started = onSendFiles?(urls, device)
+			?? NearbyConnectionManager.shared.startOutgoingTransfer(deviceID: deviceID, delegate: nil, urls: urls)
+		if started {
 			showBanner("Sending \(urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) items") to \(device.name)")
 		} else {
 			showBanner("Could not start transfer to \(device.name)")
@@ -116,6 +120,8 @@ final class PopoverViewModel: ObservableObject {
 	}
 
 	func openFilePicker(for device: RemoteDeviceInfo? = nil) {
+		NearbyConnectionManager.shared.startDeviceDiscovery()
+		defer { NearbyConnectionManager.shared.stopDeviceDiscovery() }
 		let panel = NSOpenPanel()
 		panel.canChooseFiles = true
 		panel.canChooseDirectories = false
@@ -133,6 +139,14 @@ final class PopoverViewModel: ObservableObject {
 	func sendClipboard(to device: RemoteDeviceInfo) {
 		guard let raw = NSPasteboard.general.string(forType: .string), !raw.isEmpty else {
 			showBanner("Clipboard is empty")
+			return
+		}
+		if let onSendClipboard = onSendClipboard {
+			if onSendClipboard(device) {
+				showBanner("Sent clipboard to \(device.name)")
+			} else {
+				showBanner("Could not send clipboard to \(device.name)")
+			}
 			return
 		}
 		let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)

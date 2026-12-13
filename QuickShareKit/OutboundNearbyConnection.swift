@@ -51,6 +51,7 @@ class OutboundNearbyConnection:NearbyConnection{
 	private var inFlightChunks:Int=0
 	private var finishedEnqueueingFiles:Bool=false
 	private var transferFinished:Bool=false
+	private var didNotifyCompletion:Bool=false
 	private var lastProgressNotificationTime:CFAbsoluteTime=0
 	
 	public var qrCodePrivateKey:ECPrivateKey?
@@ -92,6 +93,7 @@ class OutboundNearbyConnection:NearbyConnection{
 		NearbyConnection.dispatchQueue.async {
 			guard !self.cancelled && !self.connectionClosed else { return }
 			self.cancelled=true
+			self.lastError=NearbyError.canceled(reason: .userCanceled)
 			if self.encryptionDone{
 				var cancel=Sharing_Nearby_Frame()
 				cancel.version = .v1
@@ -100,6 +102,14 @@ class OutboundNearbyConnection:NearbyConnection{
 				try? self.sendTransferSetupFrame(cancel)
 			}
 			try? self.sendDisconnectionAndDisconnect()
+		}
+	}
+
+	override func handleConnectionClosure() {
+		super.handleConnectionClosure()
+		if !didNotifyCompletion {
+			didNotifyCompletion=true
+			delegate?.outboundConnection(connection: self, failedWithError: lastError ?? NearbyError.protocolError("Connection closed"))
 		}
 	}
 	
@@ -147,6 +157,7 @@ class OutboundNearbyConnection:NearbyConnection{
 	override func processTransferSetupFrame(_ frame: Sharing_Nearby_Frame) throws {
 		if frame.hasV1 && frame.v1.hasType, case .cancel = frame.v1.type {
 			print("Transfer canceled")
+			didNotifyCompletion=true
 			try sendDisconnectionAndDisconnect()
 			delegate?.outboundConnection(connection: self, failedWithError: NearbyError.canceled(reason: .userCanceled))
 			return
@@ -167,7 +178,10 @@ class OutboundNearbyConnection:NearbyConnection{
 	
 	override func protocolError() {
 		super.protocolError()
-		delegate?.outboundConnection(connection: self, failedWithError: lastError!)
+		if !didNotifyCompletion {
+			didNotifyCompletion=true
+			delegate?.outboundConnection(connection: self, failedWithError: lastError ?? NearbyError.protocolError("Protocol error"))
+		}
 	}
 	
 	private func sendConnectionRequest() throws {
@@ -373,15 +387,19 @@ class OutboundNearbyConnection:NearbyConnection{
 				try pumpFileQueue()
 			}
 		case .reject, .unknown:
+			didNotifyCompletion=true
 			delegate?.outboundConnection(connection: self, failedWithError: NearbyError.canceled(reason: .userRejected))
 			try sendDisconnectionAndDisconnect()
 		case .notEnoughSpace:
+			didNotifyCompletion=true
 			delegate?.outboundConnection(connection: self, failedWithError: NearbyError.canceled(reason: .notEnoughSpace))
 			try sendDisconnectionAndDisconnect()
 		case .timedOut:
+			didNotifyCompletion=true
 			delegate?.outboundConnection(connection: self, failedWithError: NearbyError.canceled(reason: .timedOut))
 			try sendDisconnectionAndDisconnect()
 		case .unsupportedAttachmentType:
+			didNotifyCompletion=true
 			delegate?.outboundConnection(connection: self, failedWithError: NearbyError.canceled(reason: .unsupportedType))
 			try sendDisconnectionAndDisconnect()
 		}
@@ -390,6 +408,7 @@ class OutboundNearbyConnection:NearbyConnection{
 	private func sendText() throws{
 		guard case let .text(value, _) = content else { return }
 		try sendBytesPayload(data: Data(value.utf8), id: textPayloadID)
+		didNotifyCompletion=true
 		delegate?.outboundConnectionTransferFinished(connection: self)
 		try sendDisconnectionAndDisconnect()
 	}
@@ -540,6 +559,7 @@ class OutboundNearbyConnection:NearbyConnection{
 		}
 		if finishedEnqueueingFiles && inFlightChunks==0 && !cancelled && !transferFinished{
 			transferFinished=true
+			didNotifyCompletion=true
 			#if DEBUG
 			print("Disconnecting because all files have been transferred")
 			#endif

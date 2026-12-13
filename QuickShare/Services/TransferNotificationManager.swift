@@ -240,7 +240,7 @@ final class TransferNotificationManager {
 
 	// MARK: - Formatting
 
-	private func consentDescription(for transfer: TransferMetadata, from device: RemoteDeviceInfo) -> String {
+	func consentDescription(for transfer: TransferMetadata, from device: RemoteDeviceInfo) -> String {
 		if transfer.isTextMessage {
 			return NSLocalizedString("Notification.ConsentText", value: "Wants to share text (copied to clipboard)", comment: "")
 		}

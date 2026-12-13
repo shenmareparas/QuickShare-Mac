@@ -184,24 +184,36 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		p.contentViewController = hosting
 		popover = p
 
+		TransferProgressHUDController.shared.onAcceptTransfer = { [weak self] id in
+			self?.acceptIncomingTransfer(id: id)
+		}
+		TransferProgressHUDController.shared.onDeclineTransfer = { [weak self] id in
+			self?.declineIncomingTransfer(id: id)
+		}
 		TransferProgressHUDController.shared.onCancelTransfer = { [weak self] id in
 			self?.cancelTransfer(id: id)
 		}
 
 		let vm = PopoverViewModel.shared
-		vm.onAcceptTransfer = { id in
-			TransferNotificationManager.shared.clearTransferNotification(id: id, direction: .receiving)
-			NearbyConnectionManager.shared.submitUserConsent(transferID: id, accept: true)
-			PopoverViewModel.shared.pendingIncoming.removeAll { $0.id == id }
+		vm.onAcceptTransfer = { [weak self] id in
+			self?.acceptIncomingTransfer(id: id)
 		}
 		vm.onDeclineTransfer = { [weak self] id in
-			NearbyConnectionManager.shared.submitUserConsent(transferID: id, accept: false)
-			self?.activeIncomingTransfers.removeValue(forKey: id)
-			PopoverViewModel.shared.pendingIncoming.removeAll { $0.id == id }
-			TransferNotificationManager.shared.clearTransferNotification(id: id, direction: .receiving)
+			self?.declineIncomingTransfer(id: id)
 		}
 		vm.onCancelTransfer = { [weak self] id in
 			self?.cancelTransfer(id: id)
+		}
+		vm.onSendFiles = { [weak self] urls, device in
+			guard let self = self, let deviceID = device.id else { return false }
+			return self.startSendingFiles(urls, toDeviceID: deviceID, deviceName: device.name)
+		}
+		vm.onSendClipboard = { [weak self] device in
+			guard let self = self, let deviceID = device.id else { return false }
+			guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return false }
+			let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+			let isURL = trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://")
+			return self.startSendingText(text, isURL: isURL, toDeviceID: deviceID, deviceName: device.name)
 		}
 		vm.onOpenPreferences = { [weak self] in
 			self?.popover?.performClose(nil)
@@ -272,7 +284,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 
 	func popoverDidClose(_ notification: Notification) {
 		TransferProgressHUDController.shared.setSuppressedByPopover(false)
-		stopTransferRefreshTimer()
+		if !TransferProgressController.shared.hasTransfers {
+			stopTransferRefreshTimer()
+		}
 		PopoverViewModel.shared.closeQRCode()
 		NearbyConnectionManager.shared.stopDeviceDiscovery()
 	}
@@ -332,7 +346,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 
 	func menuDidClose(_ menu: NSMenu) {
 		statusMenuIsOpen=false
-		stopTransferRefreshTimer()
+		if !TransferProgressController.shared.hasTransfers {
+			stopTransferRefreshTimer()
+		}
 		NearbyConnectionManager.shared.stopDeviceDiscovery()
 	}
 
@@ -390,11 +406,31 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		let transfers = TransferProgressController.shared.transfers
 		PopoverViewModel.shared.activeTransfers = transfers
 		TransferProgressHUDController.shared.update(transfers: transfers)
+		if TransferProgressController.shared.hasTransfers {
+			startTransferRefreshTimer()
+		} else if !statusMenuIsOpen && popover?.isShown != true {
+			stopTransferRefreshTimer()
+		}
 		if statusMenuIsOpen{
 			refreshTransferCards()
 		}else{
 			rebuildTransferSection()
 		}
+	}
+
+	private func acceptIncomingTransfer(id: String) {
+		TransferNotificationManager.shared.clearTransferNotification(id: id, direction: .receiving)
+		PopoverViewModel.shared.pendingIncoming.removeAll { $0.id == id }
+		TransferProgressHUDController.shared.updatePending(PopoverViewModel.shared.pendingIncoming)
+		NearbyConnectionManager.shared.submitUserConsent(transferID: id, accept: true)
+	}
+
+	private func declineIncomingTransfer(id: String) {
+		NearbyConnectionManager.shared.submitUserConsent(transferID: id, accept: false)
+		activeIncomingTransfers.removeValue(forKey: id)
+		PopoverViewModel.shared.pendingIncoming.removeAll { $0.id == id }
+		TransferProgressHUDController.shared.updatePending(PopoverViewModel.shared.pendingIncoming)
+		TransferNotificationManager.shared.clearTransferNotification(id: id, direction: .receiving)
 	}
 
 	private func cancelTransfer(id: String) {
@@ -437,15 +473,44 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 		}
 		let trimmed=text.trimmingCharacters(in: .whitespacesAndNewlines)
 		let isURL=trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://")
-		guard NearbyConnectionManager.shared.sendText(text, isURL: isURL, toDeviceID: deviceID) else{
+		guard startSendingText(text, isURL: isURL, toDeviceID: deviceID, deviceName: deviceName(forID: deviceID)) else{
 			showAlert(title: NSLocalizedString("DeviceGone.Title", value: "Device unavailable", comment: ""), message: NSLocalizedString("DeviceGone.Message", value: "That device is no longer reachable. Make sure Quick Share is open on it and try again.", comment: ""))
 			return
 		}
-		pendingOutgoing[deviceID]=PendingOutgoing(
+	}
+
+	@discardableResult
+	private func startSendingText(_ text: String, isURL: Bool, toDeviceID deviceID: String, deviceName: String) -> Bool {
+		guard NearbyConnectionManager.shared.sendText(text, isURL: isURL, toDeviceID: deviceID) else {
+			return false
+		}
+		pendingOutgoing[deviceID] = PendingOutgoing(
 			kind: isURL ? .sentLink : .sentText,
 			title: isURL ? linkSummary(text) : textPreview(text),
 			payload: text,
-			deviceName: deviceName(forID: deviceID))
+			deviceName: deviceName
+		)
+		return true
+	}
+
+	@discardableResult
+	private func startSendingFiles(_ urls: [URL], toDeviceID deviceID: String, deviceName: String) -> Bool {
+		guard NearbyConnectionManager.shared.startOutgoingTransfer(deviceID: deviceID, delegate: nil, urls: urls) else {
+			return false
+		}
+		let title: String
+		if urls.count == 1 {
+			title = urls[0].lastPathComponent
+		} else {
+			title = String(format: NSLocalizedString("History.NFiles", value: "%d files", comment: ""), urls.count)
+		}
+		pendingOutgoing[deviceID] = PendingOutgoing(
+			kind: .sentFile,
+			title: title,
+			payload: urls.map({ $0.path }).joined(separator: "\n"),
+			deviceName: deviceName
+		)
+		return true
 	}
 
 	@objc private func sendFiles(_ sender:Any?){
@@ -459,21 +524,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 			guard response == .OK, !panel.urls.isEmpty else {return}
 			let urls=panel.urls
 			DevicePickerWindowController.shared.show(for: urls) { [weak self] deviceID in
-				guard NearbyConnectionManager.shared.startOutgoingTransfer(deviceID: deviceID, delegate: nil, urls: urls) else{
-					self?.showAlert(title: NSLocalizedString("DeviceGone.Title", value: "Device unavailable", comment: ""), message: NSLocalizedString("DeviceGone.Message", value: "That device is no longer reachable. Make sure Quick Share is open on it and try again.", comment: ""))
+				guard let self = self else { return }
+				guard self.startSendingFiles(urls, toDeviceID: deviceID, deviceName: self.deviceName(forID: deviceID)) else{
+					self.showAlert(title: NSLocalizedString("DeviceGone.Title", value: "Device unavailable", comment: ""), message: NSLocalizedString("DeviceGone.Message", value: "That device is no longer reachable. Make sure Quick Share is open on it and try again.", comment: ""))
 					return
 				}
-				let title: String
-				if urls.count==1{
-					title=urls[0].lastPathComponent
-				}else{
-					title=String(format: NSLocalizedString("History.NFiles", value: "%d files", comment: ""), urls.count)
-				}
-				self?.pendingOutgoing[deviceID]=PendingOutgoing(
-					kind: .sentFile,
-					title: title,
-					payload: urls.map({$0.path}).joined(separator: "\n"),
-					deviceName: self?.deviceName(forID: deviceID) ?? NSLocalizedString("UnknownDevice", value: "Unknown device", comment: ""))
 			}
 		}
 	}
@@ -552,11 +607,24 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 			return
 		}
 
-		TransferNotificationManager.shared.postIncomingConsent(for: transfer, from: device)
+		let description = TransferNotificationManager.shared.consentDescription(for: transfer, from: device)
+		let pending = PendingTransferInfo(
+			id: transfer.id,
+			deviceName: device.name,
+			description: description,
+			deviceID: transfer.id
+		)
+		PopoverViewModel.shared.pendingIncoming.append(pending)
+		TransferProgressHUDController.shared.updatePending(PopoverViewModel.shared.pendingIncoming)
+		NSSound(named: "Glass")?.play()
 	}
 
 	func incomingTransfer(id: String, didFinishWith error: Error?) {
 		TransferProgressController.shared.finish(id: id)
+		if PopoverViewModel.shared.pendingIncoming.contains(where: { $0.id == id }) {
+			PopoverViewModel.shared.pendingIncoming.removeAll { $0.id == id }
+			TransferProgressHUDController.shared.updatePending(PopoverViewModel.shared.pendingIncoming)
+		}
 		guard let transfer=activeIncomingTransfers.removeValue(forKey: id) else {return}
 		if let error=error{
 			TransferNotificationManager.shared.postFailure(
@@ -749,10 +817,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 	func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
 		TransferNotificationManager.shared.handleResponse(
 			response,
-			onIncomingConsent: { transferID, accepted in
-				NearbyConnectionManager.shared.submitUserConsent(transferID: transferID, accept: accepted)
-				if !accepted {
-					activeIncomingTransfers.removeValue(forKey: transferID)
+			onIncomingConsent: { [weak self] transferID, accepted in
+				DispatchQueue.main.async {
+					if accepted {
+						self?.acceptIncomingTransfer(id: transferID)
+					} else {
+						self?.declineIncomingTransfer(id: transferID)
+					}
 				}
 			},
 			completionHandler: completionHandler)

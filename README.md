@@ -42,8 +42,8 @@ Exchange files, clipboard text, and links with Android devices on your local Wi-
 ## Features
 
 ### Receiving
-- **AirDrop-Style Notifications:** Incoming transfers present a single **Decline** / **Accept** notification (no out-of-band PIN prompt). Completed file transfers offer **Show in Finder** and **Open** actions.
-- **Native Floating Progress HUD:** Active transfers appear in a non-activating Liquid Glass panel in the top-right corner with a native AppKit `NSProgressIndicator` bar, byte counts, speed/ETA, and a **Cancel** button (automatically hidden while the menu bar popover is open).
+- **AirDrop-Style Consent & Notifications:** Incoming transfers present a floating Liquid Glass prompt with side-by-side **Decline** / **Accept** buttons (no out-of-band PIN prompt or dropdown menu) that transitions directly into the live progress bar on accept. Completed file transfers offer **Show in Finder** and **Open** notification actions.
+- **Native Floating Progress HUD:** Active sending and receiving transfers appear in a non-activating Liquid Glass panel in the top-right corner of the primary display with a native AppKit `NSProgressIndicator` bar, byte counts, speed/ETA, and a **Cancel** button (automatically hidden while the menu bar popover is open).
 - **Direct Clipboard & App Link Routing:** Plain text and OTPs are copied straight to `NSPasteboard.general` without touching disk. Web links (`http://`, `https://`) and non-`file` custom app URL schemes with an installed macOS handler (such as `spotify:`) open directly in their registered app.
 - **Trusted Favourites & Auto-Accept:** Devices added to Favourites in Preferences auto-accept silently with no consent prompt. An optional global auto-accept toggle is also available.
 - **Custom Destination Folder:** Choose any destination folder in **Preferences -> Storage** (persisted via security-scoped bookmarks, falling back to **Downloads** if unavailable).

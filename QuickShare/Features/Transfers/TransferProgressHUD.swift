@@ -13,6 +13,8 @@ import SwiftUI
 final class TransferProgressHUDController {
 	static let shared = TransferProgressHUDController()
 
+	var onAcceptTransfer: ((String) -> Void)?
+	var onDeclineTransfer: ((String) -> Void)?
 	var onCancelTransfer: ((String) -> Void)?
 
 	private let store = TransferHUDStore()
@@ -31,31 +33,49 @@ final class TransferProgressHUDController {
 		syncVisibility()
 	}
 
+	func updatePending(_ pending: [PendingTransferInfo]) {
+		store.pendingIncoming = pending
+		syncVisibility()
+	}
+
 	private func syncVisibility() {
-		if store.transfers.isEmpty || isSuppressedByPopover {
+		if (store.transfers.isEmpty && store.pendingIncoming.isEmpty) || isSuppressedByPopover {
 			panel?.orderOut(nil)
 			return
 		}
 		ensurePanel()
 		positionPanel()
 		panel?.orderFrontRegardless()
+		DispatchQueue.main.async { [weak self] in
+			guard let self = self,
+			      let panel = self.panel,
+			      panel.isVisible else { return }
+			self.positionPanel()
+		}
 	}
 
 	private func ensurePanel() {
 		guard panel == nil else { return }
 		let view = TransferProgressHUDView(
 			store: store,
+			onAccept: { [weak self] id in
+				self?.onAcceptTransfer?(id)
+			},
+			onDecline: { [weak self] id in
+				self?.onDeclineTransfer?(id)
+			},
 			onCancel: { [weak self] id in
 				self?.onCancelTransfer?(id)
 			}
 		)
 		let hosting = NSHostingView(rootView: view)
-		let newPanel = NSPanel(
+		let newPanel = HUDPanel(
 			contentRect: NSRect(x: 0, y: 0, width: 344, height: 92),
 			styleMask: [.borderless, .nonactivatingPanel],
 			backing: .buffered,
 			defer: false
 		)
+		newPanel.becomesKeyOnlyIfNeeded = true
 		newPanel.level = .floating
 		newPanel.backgroundColor = .clear
 		newPanel.isOpaque = false
@@ -67,7 +87,8 @@ final class TransferProgressHUDController {
 	}
 
 	private func positionPanel() {
-		guard let panel = panel, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+		guard let panel = panel, let screen = NSScreen.screens.first ?? NSScreen.main else { return }
+		panel.contentView?.layoutSubtreeIfNeeded()
 		let fittingSize = panel.contentView?.fittingSize ?? NSSize(width: 344, height: 92)
 		let width: CGFloat = 344
 		let height = max(78, fittingSize.height)
@@ -80,7 +101,12 @@ final class TransferProgressHUDController {
 	}
 }
 
+private final class HUDPanel: NSPanel {
+	override var canBecomeKey: Bool { true }
+}
+
 private final class TransferHUDStore: ObservableObject {
+	@Published var pendingIncoming: [PendingTransferInfo] = []
 	@Published var transfers: [TransferDisplay] = []
 }
 
@@ -119,10 +145,19 @@ private struct NativeProgressBar: NSViewRepresentable {
 
 private struct TransferProgressHUDView: View {
 	@ObservedObject var store: TransferHUDStore
+	let onAccept: (String) -> Void
+	let onDecline: (String) -> Void
 	let onCancel: (String) -> Void
 
 	var body: some View {
 		VStack(spacing: 8) {
+			ForEach(store.pendingIncoming) { pending in
+				PendingConsentHUDCard(
+					pending: pending,
+					onAccept: { onAccept(pending.id) },
+					onDecline: { onDecline(pending.id) }
+				)
+			}
 			ForEach(store.transfers, id: \.id) { transfer in
 				TransferHUDCard(transfer: transfer, onCancel: {
 					onCancel(transfer.id)
@@ -135,12 +170,62 @@ private struct TransferProgressHUDView: View {
 	}
 }
 
+private struct PendingConsentHUDCard: View {
+	let pending: PendingTransferInfo
+	let onAccept: () -> Void
+	let onDecline: () -> Void
+
+	private var appIcon: NSImage {
+		NSApp.applicationIconImage ?? NSImage()
+	}
+
+	var body: some View {
+		HStack(alignment: .top, spacing: 10) {
+			ZStack(alignment: .bottomTrailing) {
+				Image(nsImage: appIcon)
+					.resizable()
+					.frame(width: 38, height: 38)
+					.clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+
+				Image(systemName: "arrow.down.circle.fill")
+					.font(.system(size: 14, weight: .semibold))
+					.foregroundStyle(.white, Color.accentColor)
+					.offset(x: 3, y: 3)
+			}
+			.padding(.top, 2)
+
+			VStack(alignment: .leading, spacing: 6) {
+				Text(pending.deviceName)
+					.font(.system(size: 13, weight: .semibold))
+					.lineLimit(1)
+
+				Text(pending.description)
+					.font(.system(size: 12))
+					.foregroundStyle(.secondary)
+					.lineLimit(2)
+					.fixedSize(horizontal: false, vertical: true)
+
+				HStack(spacing: 8) {
+					Spacer()
+					Button(NSLocalizedString("Decline", comment: ""), action: onDecline)
+						.buttonStyle(.glass)
+						.controlSize(.small)
+					Button(NSLocalizedString("Accept", comment: ""), action: onAccept)
+						.buttonStyle(.glassProminent)
+						.controlSize(.small)
+				}
+				.padding(.top, 2)
+			}
+		}
+	}
+}
+
 private struct TransferHUDCard: View {
 	let transfer: TransferDisplay
 	let onCancel: () -> Void
 
 	private var isSending: Bool {
-		transfer.heading.localizedCaseInsensitiveContains("Sending")
+		transfer.direction == .sending
 	}
 
 	private var appIcon: NSImage {

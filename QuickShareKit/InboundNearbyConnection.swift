@@ -501,10 +501,13 @@ class InboundNearbyConnection: NearbyConnection{
 			                              transferredBytes: transferredFiles[meta.payloadID]?.bytesTransferred ?? meta.size,
 			                              totalBytes: meta.size)
 		}
+		let resolvedFile = currentFile
+			?? filePlan.first(where: { transferredFiles[$0.payloadID] != nil })?.name
+			?? filePlan.first?.name
 		delegate?.connection(self, didProgressWith: TransferProgress(
 			transferredBytes: totalBytesReceived,
 			totalBytes: totalBytesToReceive,
-			currentFileName: currentFile,
+			currentFileName: resolvedFile,
 			filesTransferred: completedFilesCount,
 			filesTotal: totalFilesCount,
 			files: files))

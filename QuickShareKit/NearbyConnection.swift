@@ -70,6 +70,10 @@ class NearbyConnection{
 				self.lastError=err
 				print("Error opening socket: \(err)")
 				self.handleConnectionClosure()
+			} else if case .cancelled = state {
+				if !self.connectionClosed {
+					self.handleConnectionClosure()
+				}
 			}
 		}
 		//connection.start(queue: .global(qos: .utility))

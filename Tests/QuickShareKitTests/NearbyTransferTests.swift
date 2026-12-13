@@ -74,7 +74,7 @@ final class NearbyTransferTests: XCTestCase {
 		return data
 	}
 
-	private func runLoopbackTransfer(fileSizes: [Int]) throws -> (receivedURLs: [URL], sourceURLs: [URL], progressEvents: [TransferProgress], elapsedSeconds: CFAbsoluteTime, cleanupDir: URL) {
+	private func runLoopbackTransfer(fileSizes: [Int]) throws -> (receivedURLs: [URL], sourceURLs: [URL], progressEvents: [TransferProgress], inboundProgressEvents: [TransferProgress], elapsedSeconds: CFAbsoluteTime, cleanupDir: URL) {
 		let tempDir = try makeTempDir()
 		let srcDir = tempDir.appendingPathComponent("src", isDirectory: true)
 		let dstDir = tempDir.appendingPathComponent("dst", isDirectory: true)
@@ -104,6 +104,7 @@ final class NearbyTransferTests: XCTestCase {
 		var inboundConn: InboundNearbyConnection?
 		var receivedURLs: [URL] = []
 		var outboundProgress: [TransferProgress] = []
+		var inboundProgress: [TransferProgress] = []
 		var inboundError: Error?
 		var outboundError: Error?
 		let stateLock = NSLock()
@@ -115,6 +116,11 @@ final class NearbyTransferTests: XCTestCase {
 		inboundDelegate.onFileReceived = { url in
 			stateLock.lock()
 			receivedURLs.append(url)
+			stateLock.unlock()
+		}
+		inboundDelegate.onProgress = { progress in
+			stateLock.lock()
+			inboundProgress.append(progress)
 			stateLock.unlock()
 		}
 		inboundDelegate.onTerminated = { err in
@@ -172,7 +178,7 @@ final class NearbyTransferTests: XCTestCase {
 
 		XCTAssertNil(inboundError)
 		XCTAssertNil(outboundError)
-		return (receivedURLs, sourceURLs, outboundProgress, elapsed, tempDir)
+		return (receivedURLs, sourceURLs, outboundProgress, inboundProgress, elapsed, tempDir)
 	}
 
 	func testMultiFileLoopbackTransferIntegrity() throws {
@@ -193,6 +199,18 @@ final class NearbyTransferTests: XCTestCase {
 		let totalExpected = Int64(sizes.reduce(0, +))
 		XCTAssertEqual(lastProgress.transferredBytes, totalExpected)
 		XCTAssertEqual(lastProgress.totalBytes, totalExpected)
+
+		let firstInbound = try XCTUnwrap(result.inboundProgressEvents.first)
+		XCTAssertEqual(firstInbound.transferredBytes, 0)
+		XCTAssertNotNil(firstInbound.currentFileName)
+		let lastInbound = try XCTUnwrap(result.inboundProgressEvents.last)
+		XCTAssertEqual(lastInbound.transferredBytes, totalExpected)
+		XCTAssertEqual(lastInbound.totalBytes, totalExpected)
+		var prevBytes: Int64 = 0
+		for event in result.inboundProgressEvents {
+			XCTAssertGreaterThanOrEqual(event.transferredBytes, prevBytes)
+			prevBytes = event.transferredBytes
+		}
 	}
 
 	func testLoopbackLargeTransferThroughputAndThrottling() throws {
@@ -210,6 +228,8 @@ final class NearbyTransferTests: XCTestCase {
 		print(String(format: "Loopback 64 MiB transfer: %.3f s (%.1f Mbps)", result.elapsedSeconds, mbps))
 		XCTAssertLessThan(result.progressEvents.count, 64, "Progress callbacks should be throttled rather than firing on every chunk")
 		XCTAssertEqual(result.progressEvents.last?.transferredBytes, Int64(size))
+		XCTAssertEqual(result.inboundProgressEvents.first?.transferredBytes, 0)
+		XCTAssertEqual(result.inboundProgressEvents.last?.transferredBytes, Int64(size))
 	}
 
 	func testOversizedFrameRejectedCleanly() throws {
@@ -264,5 +284,47 @@ final class NearbyTransferTests: XCTestCase {
 		_ = inboundConn
 
 		XCTAssertNotNil(capturedError)
+	}
+
+	func testOutboundConnectionFailureNotifiesDelegateOnClosure() throws {
+		// Accept and immediately close the TCP connection on the server side, and verify
+		// OutboundNearbyConnection invokes failedWithError exactly once on closure.
+		let listener = try NWListener(using: .tcp, on: .any)
+		let ready = expectation(description: "listener ready")
+		listener.stateUpdateHandler = { state in
+			if case .ready = state { ready.fulfill() }
+		}
+		listener.newConnectionHandler = { conn in
+			conn.stateUpdateHandler = { state in
+				if case .ready = state {
+					conn.cancel()
+				}
+			}
+			conn.start(queue: .main)
+		}
+		listener.start(queue: .main)
+		wait(for: [ready], timeout: 5.0)
+		let port = try XCTUnwrap(listener.port)
+
+		let failedExp = expectation(description: "outbound failed notified")
+		var failCount = 0
+		let delegate = TestOutboundDelegate()
+		delegate.onFailed = { _ in
+			failCount += 1
+			if failCount == 1 {
+				failedExp.fulfill()
+			}
+		}
+
+		let nwConn = NWConnection(host: .ipv4(.loopback), port: port, using: .tcp)
+		let outbound = OutboundNearbyConnection(connection: nwConn, id: "fail-test", content: .text("hello", isURL: false))
+		outbound.delegate = delegate
+		outbound.start()
+
+		wait(for: [failedExp], timeout: 5.0)
+		listener.cancel()
+		// Give any duplicate callbacks a chance to surface.
+		RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+		XCTAssertEqual(failCount, 1)
 	}
 }

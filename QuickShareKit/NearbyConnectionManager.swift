@@ -659,6 +659,7 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 	/// Returns `false` if the device is no longer discoverable.
 	@discardableResult
 	public func sendText(_ text:String, isURL:Bool, toDeviceID deviceID:String) -> Bool{
+		guard outgoingTransfers[deviceID]==nil else {return false}
 		guard let info=foundServices[deviceID] else{
 			return false
 		}
@@ -672,54 +673,46 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 		return true
 	}
 	
-	private func emitOutgoingEvent(deviceID:String, event:OutgoingTransferEvent){
-		DispatchQueue.main.async {
-			self.onOutgoingTransferEvent?(deviceID, event)
-		}
-	}
-	
 	func outboundConnectionWasEstablished(connection: OutboundNearbyConnection) {
-		emitOutgoingEvent(deviceID: connection.id, event: .established)
-		guard let transfer=outgoingTransfers[connection.id], let delegate=transfer.delegate else {return}
 		DispatchQueue.main.async {
-			delegate.connectionWasEstablished(pinCode: connection.pinCode ?? "")
+			guard let transfer=self.outgoingTransfers[connection.id], transfer.connection===connection else {return}
+			self.onOutgoingTransferEvent?(connection.id, .established)
+			transfer.delegate?.connectionWasEstablished(pinCode: connection.pinCode ?? "")
 		}
 	}
 	
 	func outboundConnectionTransferAccepted(connection: OutboundNearbyConnection) {
-		emitOutgoingEvent(deviceID: connection.id, event: .accepted)
-		guard let transfer=outgoingTransfers[connection.id], let delegate=transfer.delegate else {return}
 		DispatchQueue.main.async {
-			delegate.transferAccepted()
+			guard let transfer=self.outgoingTransfers[connection.id], transfer.connection===connection else {return}
+			self.onOutgoingTransferEvent?(connection.id, .accepted)
+			transfer.delegate?.transferAccepted()
 		}
 	}
 	
 	func outboundConnection(connection: OutboundNearbyConnection, progress: TransferProgress) {
-		emitOutgoingEvent(deviceID: connection.id, event: .progress(progress))
-		guard let transfer=outgoingTransfers[connection.id], let delegate=transfer.delegate else {return}
-		let fraction=progress.totalBytes>0 ? Double(progress.transferredBytes)/Double(progress.totalBytes) : 1
 		DispatchQueue.main.async {
-			delegate.transferProgress(progress: fraction)
+			guard let transfer=self.outgoingTransfers[connection.id], transfer.connection===connection else {return}
+			self.onOutgoingTransferEvent?(connection.id, .progress(progress))
+			let fraction=progress.totalBytes>0 ? Double(progress.transferredBytes)/Double(progress.totalBytes) : 1
+			transfer.delegate?.transferProgress(progress: fraction)
 		}
 	}
 	
 	func outboundConnection(connection: OutboundNearbyConnection, failedWithError: Error) {
-		emitOutgoingEvent(deviceID: connection.id, event: .failed(failedWithError))
-		if let transfer=outgoingTransfers[connection.id], let delegate=transfer.delegate{
-			DispatchQueue.main.async {
-				delegate.connectionFailed(with: failedWithError)
-			}
+		DispatchQueue.main.async {
+			guard let transfer=self.outgoingTransfers[connection.id], transfer.connection===connection else {return}
+			self.outgoingTransfers.removeValue(forKey: connection.id)
+			self.onOutgoingTransferEvent?(connection.id, .failed(failedWithError))
+			transfer.delegate?.connectionFailed(with: failedWithError)
 		}
-		outgoingTransfers.removeValue(forKey: connection.id)
 	}
 	
 	func outboundConnectionTransferFinished(connection: OutboundNearbyConnection) {
-		emitOutgoingEvent(deviceID: connection.id, event: .finished)
-		if let transfer=outgoingTransfers[connection.id], let delegate=transfer.delegate{
-			DispatchQueue.main.async {
-				delegate.transferFinished()
-			}
+		DispatchQueue.main.async {
+			guard let transfer=self.outgoingTransfers[connection.id], transfer.connection===connection else {return}
+			self.outgoingTransfers.removeValue(forKey: connection.id)
+			self.onOutgoingTransferEvent?(connection.id, .finished)
+			transfer.delegate?.transferFinished()
 		}
-		outgoingTransfers.removeValue(forKey: connection.id)
 	}
 }
